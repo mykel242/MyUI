@@ -3,12 +3,21 @@
 # Builds MyUI and MyUI_Test as zips and publishes them as a Forgejo release,
 # for InterWoven to install (interwoven docs/handoff-addon-releases.md).
 #
-#   tools/release.sh             build, then create the release and upload
-#   tools/release.sh --dry-run   build into dist/ only; nothing leaves the Mac
+#   tools/release.sh                build, then create the release and upload
+#   tools/release.sh --dry-run      build into dist/ only; nothing leaves the Mac
+#   tools/release.sh --pr N         a PR build of this commit for pull request N
+#                                   (CI; the title comes from $PR_TITLE)
+#   tools/release.sh --pr-close N   delete pull request N's builds
 #
-# On a tag vX.Y.Z: a release, version X.Y.Z. Anywhere else: a prerelease
-# named by `git describe --tags --long` (never tagged by hand). The newest
-# PRERELEASES_KEPT prereleases are kept; releases are never deleted.
+# On a tag vX.Y.Z: a release, version X.Y.Z. Anywhere else: a beta, a
+# prerelease named by `git describe --tags --long` (never tagged by hand);
+# the newest PRERELEASES_KEPT betas are kept, releases never deleted.
+#
+# PR builds (2026-11-28, Mykel: "PR builds are for me --> forgejo"): a
+# prerelease tagged pr<N>-<shortsha>, named "PR #N: <title>", zips versioned
+# <describe>-pr<N>. One per pull request: a new push replaces the last, and
+# closing or merging it deletes them. InterWoven's myui-pr track installs
+# them; its beta tracks skip tags starting "pr". Never published to GitHub.
 #
 # Needs git, curl, zip and python3 (the CI image has no jq).
 #
@@ -24,15 +33,63 @@ REPO="mykel/MyUI"
 ADDONS=(MyUI MyUI_Test)
 PRERELEASES_KEPT=10
 
-DRY=0
-case "${1:-}" in
-    --dry-run) DRY=1 ;;
-    "") ;;
-    *) echo "usage: tools/release.sh [--dry-run]" >&2; exit 2 ;;
-esac
+DRY=0 PR="" CLOSE=""
+usage() { echo "usage: tools/release.sh [--dry-run] [--pr N | --pr-close N]" >&2; exit 2; }
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --dry-run) DRY=1 ;;
+        --pr) PR="${2:-}"; shift ;;
+        --pr-close) CLOSE="${2:-}"; shift ;;
+        *) usage ;;
+    esac
+    shift
+done
+for n in "$PR" "$CLOSE"; do [ -z "$n" ] || [[ "$n" =~ ^[0-9]+$ ]] || usage; done
 
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
+API="$HOST/api/v1/repos/$REPO"
+json() { python3 -c "import json,sys; d=json.load(sys.stdin); $1"; }
+
+# The write token, into a header file curl reads (never on a command line).
+auth() {
+    local token="${FORGEJO_TOKEN:-}" f
+    if [ -z "$token" ]; then
+        f="${FORGEJO_TOKEN_FILE:-$HOME/.config/forgejo/release-token}"
+        [ -r "$f" ] || { echo "release: no token (set FORGEJO_TOKEN or put it in $f)" >&2; exit 1; }
+        token="$(tr -d '[:space:]' < "$f")"
+    fi
+    HDR="$STAGE/auth"
+    ( umask 077; printf 'Authorization: token %s\n' "$token" > "$HDR" )
+}
+
+# Delete releases, and the tags they made, by "id tag" lines.
+delete_releases() {
+    while read -r id tag; do
+        [ -n "$id" ] || continue
+        curl -sS --fail-with-body -X DELETE -H @"$HDR" "$API/releases/$id" > /dev/null
+        curl -sS -X DELETE -H @"$HDR" "$API/tags/$tag" > /dev/null || true
+        echo "pruned   $tag"
+    done
+}
+
+# A pull request's builds: "id tag" for each, all but $2 if given.
+pr_builds() {
+    curl -sS --fail-with-body -H @"$HDR" "$API/releases?limit=50" | PRN="$1" KEEP="${2:-}" json "
+import os
+for r in d:
+    if r['tag_name'].startswith('pr' + os.environ['PRN'] + '-') and r['tag_name'] != os.environ['KEEP']:
+        print(r['id'], r['tag_name'])"
+}
+
+if [ -n "$CLOSE" ]; then
+    auth
+    pr_builds "$CLOSE" | delete_releases
+    echo "closed   PR #$CLOSE: its builds are gone"
+    exit 0
+fi
 
 # 1. Every build names a commit.
 if [ -n "$(git status --porcelain)" ]; then
@@ -44,17 +101,19 @@ SHA="$(git rev-parse HEAD)"
 # 2. The version, from git.
 # A prerelease's tag (vX.Y.Z-N-gSHA) is never a base for the next one's name.
 EXACT="$(git tag --points-at HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)"
-if [ -n "$EXACT" ]; then
-    TAG="$EXACT"; PRERELEASE=false
+if [ -n "$PR" ]; then
+    base="$(git describe --tags --long --exclude 'v*-[0-9]*-g[0-9a-f]*')"
+    TAG="pr$PR-${SHA:0:7}"; PRERELEASE=true; VERSION="${base#v}-pr$PR"
+    NAME="PR #$PR: ${PR_TITLE:-pull request $PR}"
+elif [ -n "$EXACT" ]; then
+    TAG="$EXACT"; PRERELEASE=false; VERSION="${TAG#v}"; NAME="$VERSION"
 else
     TAG="$(git describe --tags --long --exclude 'v*-[0-9]*-g[0-9a-f]*')"; PRERELEASE=true
+    VERSION="${TAG#v}"; NAME="$VERSION"
 fi
-VERSION="${TAG#v}"
 
 # 3. The zips: each addon folder at the top, its .toc stamped.
 DIST="$ROOT/dist"
-STAGE="$(mktemp -d)"
-trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$DIST"
 ZIPS=()
 for addon in "${ADDONS[@]}"; do
@@ -71,7 +130,7 @@ for addon in "${ADDONS[@]}"; do
     ZIPS+=("$zip")
 done
 
-echo "version  $VERSION ($([ "$PRERELEASE" = true ] && echo prerelease || echo release))"
+echo "version  $VERSION ($([ -n "$PR" ] && echo "PR #$PR build" || { [ "$PRERELEASE" = true ] && echo prerelease || echo release; }))"
 echo "commit   $SHA"
 for z in "${ZIPS[@]}"; do echo "built    ${z#$ROOT/}"; done
 
@@ -81,14 +140,7 @@ if [ "$DRY" = 1 ]; then
 fi
 
 # 4. The release, and its zips.
-TOKEN="${FORGEJO_TOKEN:-}"
-if [ -z "$TOKEN" ]; then
-    f="${FORGEJO_TOKEN_FILE:-$HOME/.config/forgejo/release-token}"
-    [ -r "$f" ] || { echo "release: no token (set FORGEJO_TOKEN or put it in $f)" >&2; exit 1; }
-    TOKEN="$(tr -d '[:space:]' < "$f")"
-fi
-HDR="$STAGE/auth"
-( umask 077; printf 'Authorization: token %s\n' "$TOKEN" > "$HDR" )
+auth
 
 # The tag goes up with git itself. Over HTTPS with the token in CI (passed
 # through git's environment config, never on a command line); by hand, to
@@ -102,9 +154,6 @@ push_tag() {
         git push -q origin "refs/tags/$1"
     fi
 }
-unset TOKEN
-API="$HOST/api/v1/repos/$REPO"
-json() { python3 -c "import json,sys; d=json.load(sys.stdin); $1"; }
 
 # Already made (a rerun, or a run that stopped part way): finish it --
 # upload whichever zips it lacks -- rather than make it again.
@@ -112,10 +161,13 @@ ID=""
 existing="$(curl -sS -H @"$HDR" "$API/releases/tags/$TAG")"
 ID="$(json 'print(d.get("id") or "")' <<<"$existing" 2>/dev/null || true)"
 
-body="$(TAG="$TAG" SHA="$SHA" VERSION="$VERSION" PRE="$PRERELEASE" python3 -c '
+body="$(TAG="$TAG" SHA="$SHA" NAME="$NAME" PRE="$PRERELEASE" PRN="$PR" URL="$HOST/$REPO" python3 -c '
 import json, os
-print(json.dumps({"tag_name": os.environ["TAG"], "target_commitish": os.environ["SHA"],
-                  "name": os.environ["VERSION"], "prerelease": os.environ["PRE"] == "true"}))')"
+b = {"tag_name": os.environ["TAG"], "target_commitish": os.environ["SHA"],
+     "name": os.environ["NAME"], "prerelease": os.environ["PRE"] == "true"}
+if os.environ["PRN"]:
+    b["body"] = "A build of pull request #%s, for testing: %s/pulls/%s. Replaced by its next push; deleted when it is merged or closed." % (os.environ["PRN"], os.environ["URL"], os.environ["PRN"])
+print(json.dumps(b))')"
 # The tag first. Forgejo 7.0 makes a release on a tag that does not exist
 # yet without making the tag, and dates that release 1970-01-01: it then
 # sorts below every other release (InterWoven never sees it as newest, and
@@ -178,16 +230,15 @@ for z in "${ZIPS[@]}"; do
     echo "uploaded $name"
 done
 
-# 5. Keep the newest prereleases; the older ones go, with the tags they made.
-if [ "$PRERELEASE" = true ]; then
-    old="$(curl -sS --fail-with-body -H @"$HDR" "$API/releases?limit=50" \
-        | json "
-pre = sorted((r for r in d if r['prerelease']), key=lambda r: r['created_at'], reverse=True)
-for r in pre[$PRERELEASES_KEPT:]: print(r['id'], r['tag_name'])")"
-    while read -r id tag; do
-        [ -n "$id" ] || continue
-        curl -sS --fail-with-body -X DELETE -H @"$HDR" "$API/releases/$id" > /dev/null
-        curl -sS -X DELETE -H @"$HDR" "$API/tags/$tag" > /dev/null || true
-        echo "pruned   $tag"
-    done <<<"$old"
+# 5. A PR keeps only this build. Betas: the newest PRERELEASES_KEPT (PR
+# builds are not counted); the older ones go, with the tags they made.
+if [ -n "$PR" ]; then
+    pr_builds "$PR" "$TAG" | delete_releases
+elif [ "$PRERELEASE" = true ]; then
+    curl -sS --fail-with-body -H @"$HDR" "$API/releases?limit=50" | json "
+import re
+beta = re.compile(r'^v\\d+\\.\\d+\\.\\d+-\\d+-g[0-9a-f]+$')
+pre = sorted((r for r in d if r['prerelease'] and beta.match(r['tag_name'])),
+             key=lambda r: r['created_at'], reverse=True)
+for r in pre[$PRERELEASES_KEPT:]: print(r['id'], r['tag_name'])" | delete_releases
 fi

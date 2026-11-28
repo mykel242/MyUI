@@ -1,7 +1,9 @@
 # CI on Cronus's runner (ops-agent runbooks/forgejo-runner.md): label
 # `docker`, a Debian bookworm image with git, curl, zip and python3.
 #
-# Pull requests: the checks and a build of both zips, nothing uploaded.
+# Pull requests: the checks, then a PR build (tools/release.sh --pr N: a
+#   prerelease tagged pr<N>-<sha>, for the author's myui-pr track in
+#   InterWoven); closing or merging the PR deletes its builds.
 # Push to main: the same, then a prerelease (tools/release.sh names it by
 #   git describe --tags --long).
 # Tag v*: the same, then the release.
@@ -16,6 +18,7 @@ name: release
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
   push:
     branches: [main]
     tags: ["v*"]
@@ -46,12 +49,28 @@ jobs:
           } 2>&1 | tee -a /tmp/ci.log
 
       - name: checks, and both zips built (not uploaded)
+        if: github.event.action != 'closed'
         run: tools/ci.sh 2>&1 | tee -a /tmp/ci.log
 
+      - name: PR build
+        if: github.event_name == 'pull_request' && github.event.action != 'closed'
+        env:
+          FORGEJO_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: tools/release.sh --pr "$PR_NUMBER" 2>&1 | tee -a /tmp/ci.log
+
+      - name: PR closed or merged -- its builds go
+        if: github.event_name == 'pull_request' && github.event.action == 'closed'
+        env:
+          FORGEJO_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: tools/release.sh --pr-close "$PR_NUMBER" 2>&1 | tee -a /tmp/ci.log
+
       - name: publish
-        # Not for a prerelease's own tag (vX.Y.Z-N-gSHA), which release.sh
-        # pushes itself: main's run makes that release.
-        if: github.event_name == 'push' && !(startsWith(github.ref, 'refs/tags/') && contains(github.ref_name, '-g'))
+        # Not for the tags release.sh pushes itself (a beta's vX.Y.Z-N-gSHA,
+        # a PR build's pr<N>-<sha>): main's run, or the PR's, makes those.
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-g') || github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           # Read by tools/release.sh; never echoed.
           FORGEJO_TOKEN: ${{ secrets.RELEASE_TOKEN }}
