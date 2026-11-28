@@ -106,13 +106,11 @@ unset TOKEN
 API="$HOST/api/v1/repos/$REPO"
 json() { python3 -c "import json,sys; d=json.load(sys.stdin); $1"; }
 
-# Already made (the tag's run and main's run on the same commit, or a rerun):
-# nothing to do.
-code="$(curl -sS -o /dev/null -w '%{http_code}' -H @"$HDR" "$API/releases/tags/$TAG")"
-if [ "$code" = 200 ]; then
-    echo "release  $TAG exists already; nothing to do"
-    exit 0
-fi
+# Already made (a rerun, or a run that stopped part way): finish it --
+# upload whichever zips it lacks -- rather than make it again.
+ID=""
+existing="$(curl -sS -H @"$HDR" "$API/releases/tags/$TAG")"
+ID="$(json 'print(d.get("id") or "")' <<<"$existing" 2>/dev/null || true)"
 
 body="$(TAG="$TAG" SHA="$SHA" VERSION="$VERSION" PRE="$PRERELEASE" python3 -c '
 import json, os
@@ -123,7 +121,7 @@ print(json.dumps({"tag_name": os.environ["TAG"], "target_commitish": os.environ[
 # sorts below every other release (InterWoven never sees it as newest, and
 # pruning by created_at deletes the wrong ones).
 code="$(curl -sS -o /dev/null -w '%{http_code}' -H @"$HDR" "$API/tags/$TAG")"
-if [ "$code" != 200 ]; then
+if [ -z "$ID" ] && [ "$code" != 200 ]; then
     # Not POST /tags: on 2026-11-27 that left a release row with no git tag
     # behind it, and the name could not be used again.
     git tag -f "$TAG" "$SHA" > /dev/null
@@ -131,17 +129,33 @@ if [ "$code" != 200 ]; then
     echo "tagged   $TAG at ${SHA:0:7}"
 fi
 
-resp="$(curl -sS --fail-with-body -X POST -H @"$HDR" -H "Content-Type: application/json" \
-    "$API/releases" -d "$body")" || { echo "release: create failed: $resp" >&2; exit 1; }
-ID="$(json 'print(d["id"])' <<<"$resp")"
-echo "release  $HOST/$REPO/releases/tag/$TAG (id $ID)"
+if [ -n "$ID" ]; then
+    echo "release  $TAG exists already (id $ID); checking its zips"
+else
+    resp="$(curl -sS --fail-with-body -X POST -H @"$HDR" -H "Content-Type: application/json" \
+        "$API/releases" -d "$body")" || { echo "release: create failed: $resp" >&2; exit 1; }
+    ID="$(json 'print(d["id"])' <<<"$resp")"
+    echo "release  $HOST/$REPO/releases/tag/$TAG (id $ID)"
+fi
 
 # Confirm what Forgejo made: the tag is there, on this commit, and the
 # release has a real date.
-got="$(curl -sS --fail-with-body -H @"$HDR" "$API/tags/$TAG" | json 'print(d["commit"]["sha"])')" \
-    || { echo "release: FAILED -- release $ID has no tag $TAG" >&2; exit 1; }
+# A tag just pushed reaches the API a moment later (2026-11-28: main's run
+# for v0.6.0-5-ge1f3197 stopped here, and by hand a minute later all was
+# well), so it is asked for a few times.
+tagjson=""
+for wait in 0 2 3 5 10; do
+    sleep "$wait"
+    tagjson="$(curl -sS --fail-with-body -H @"$HDR" "$API/tags/$TAG")" && break
+    tagjson=""
+done
+[ -n "$tagjson" ] || { echo "release: FAILED -- release $ID has no tag $TAG" >&2; exit 1; }
+got="$(json 'print(d["commit"]["sha"])' <<<"$tagjson")"
 [ "$got" = "$SHA" ] || { echo "release: FAILED -- tag $TAG is on $got, not $SHA" >&2; exit 1; }
-made="$(curl -sS --fail-with-body -H @"$HDR" "$API/releases/$ID" | json 'print(d["created_at"])')"
+rel="$(curl -sS --fail-with-body -H @"$HDR" "$API/releases/$ID")" \
+    || { echo "release: FAILED -- could not read release $ID: $rel" >&2; exit 1; }
+made="$(json 'print(d["created_at"])' <<<"$rel")"
+have="$(json 'print(" ".join(a["name"] for a in d.get("assets") or []))' <<<"$rel")"
 case "$made" in
     1970*|"") echo "release: FAILED -- release $ID is dated '$made'" >&2; exit 1 ;;
 esac
@@ -149,9 +163,10 @@ echo "dated    $made"
 
 for z in "${ZIPS[@]}"; do
     name="$(basename "$z")"
-    curl -sS --fail-with-body -X POST -H @"$HDR" \
-        -F "attachment=@$z" "$API/releases/$ID/assets?name=$name" > /dev/null \
-        || { echo "release: upload of $name failed" >&2; exit 1; }
+    case " $have " in *" $name "*) echo "has      $name"; continue ;; esac
+    up="$(curl -sS --fail-with-body -X POST -H @"$HDR" \
+        -F "attachment=@$z" "$API/releases/$ID/assets?name=$name")" \
+        || { echo "release: upload of $name failed: $up" >&2; exit 1; }
     echo "uploaded $name"
 done
 

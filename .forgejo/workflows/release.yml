@@ -9,8 +9,8 @@
 # matches on those names.
 #
 # Checked out with git itself, not actions/checkout: the image has no node.
-# A failed pull-request run posts its log's tail on the pull request, since
-# this Forgejo has no API for job logs.
+# A failed run posts its log's tail on its pull request (for a push to main,
+# the one that brought the commit), since this Forgejo has no API for job logs.
 
 name: release
 
@@ -58,11 +58,18 @@ jobs:
         run: tools/release.sh 2>&1 | tee -a /tmp/ci.log
 
       - name: report the failure on the pull request
-        if: failure() && github.event_name == 'pull_request'
+        # On a push to main, the pull request that brought the commit.
+        if: failure()
         env:
           TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
         run: |
+          if [ -z "$PR" ]; then
+            PR="$(curl -sS -H "Authorization: token $TOKEN" \
+              "$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pull" \
+              | python3 -c 'import json,sys; print(json.load(sys.stdin).get("number") or "")' 2>/dev/null || true)"
+          fi
+          [ -n "$PR" ] || { echo "no pull request to report on"; exit 0; }
           [ -f /tmp/ci.log ] || echo "(no log: the run failed before its first step)" > /tmp/ci.log
           body="$(python3 -c 'import json,sys; t=open("/tmp/ci.log").read()[-6000:]; print(json.dumps({"body": "CI failed. Log tail:\n\n```\n" + t + "\n```"}))')"
           curl -sS -o /dev/null -X POST -H "Authorization: token $TOKEN" -H "Content-Type: application/json" \
