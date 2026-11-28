@@ -746,6 +746,19 @@ hearthstone and the like on hover.
 
 ## 23. Switches and the quest tracker (round 005)
 
+**The kept layout** (`Keep.lua`, 2026-11-28). Edit Mode layouts, and which one each spec has
+active, live on Blizzard's servers, so an InterWoven kit cannot carry them. MyUI keeps the layout
+it is tuned for in its SavedVariables (name, type, Blizzard's export string; per character) and
+which specs use it. At login and on a spec change, out of combat, a spec that uses it but is on
+another layout is either asked (MyUI's own prompt, not a StaticPopup: "use MyUI's (reloads)" or
+"keep this one") or switched back (`/myui layout keep ask|auto|off`; ask by default). A layout
+missing from the account is imported from the string first, within Edit Mode's five per type.
+`/myui layout save` makes the active layout MyUI's; `/myui layout use` keeps MyUI's own. A layout
+the player picks in Edit Mode is their say for that spec. Taint: GetLayouts and the two
+Convert calls are reads; SaveLayouts and SetActiveLayout fire EDIT_MODE_LAYOUTS_UPDATED
+synchronously, so Blizzard places its frames inside MyUI's call -- hence a /reload after any
+switch (the prompt's click does it; auto says so).
+
 **Switches.** Every place MyUI replaces or hides Blizzard chrome is one player switch
 (`Switches.lua`): quests, chat, social (who's online; its own switch since 2026-11-26, "chat is a bigger lift … social is very useful already"), minimap, buffs, castbar, cooldowns, menu, meter, bars, unitframes,
 group. On (default) is MyUI's way; off gives that piece back to Blizzard. Chat is the exception:

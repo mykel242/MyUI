@@ -1201,8 +1201,15 @@ function Clear.Apply()
     local adopted = Clear.Adopt()
     Clear.Defer("units", Clear.HideUnits)
     Clear.Defer("layout", function()
+        -- The kept layout first (Keep.lua): another kit may have changed
+        -- this spec's. Once a session; a spec change asks again.
+        local kept
+        if ns.Keep and not ns.Keep.checked then
+            ns.Keep.checked = true
+            kept = ns.Keep.Check()
+        end
         local ok, err = Clear.ApplyLayout()
-        Clear.HintLayout(err)
+        if kept ~= "asked" then Clear.HintLayout(err) end
         DB().layoutResult = ok and ("bars changed: " .. tostring(ok)) or tostring(err)
         Clear.StyleExtra(true)
         -- Saving the Edit Mode layout from MyUI taints what Edit Mode touches

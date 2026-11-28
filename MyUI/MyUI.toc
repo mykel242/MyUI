@@ -37,6 +37,7 @@ Map.lua
 Dev.lua
 Features.lua
 Clear.lua
+Keep.lua
 Actions.lua
 Group.lua
 Outline.lua

@@ -399,7 +399,20 @@ function M.install()
         GetLayouts = function() return copy(M.layouts) end,
         SaveLayouts = function(info) M.layouts = copy(info); M.editMode.saved = copy(info) end,
         SetActiveLayout = function(i) M.layouts.activeLayout = i; M.editMode.active = i end,
+        -- Export strings: a registry stands in for Blizzard's encoding.
+        ConvertLayoutInfoToString = function(info)
+            M.exports = M.exports or {}
+            M.exports[#M.exports + 1] = copy(info)
+            return "EXPORT" .. #M.exports
+        end,
+        ConvertStringToLayoutInfo = function(str)
+            local n = tonumber(tostring(str):match("^EXPORT(%d+)$"))
+            if not (n and M.exports and M.exports[n]) then error("bad layout string") end
+            return copy(M.exports[n])
+        end,
     }
+    _G.Constants = _G.Constants or {}
+    _G.Constants.EditModeConsts = { EditModeMaxLayoutsPerType = 5 }
     _G.hooksecurefunc = function(obj, method, fn)
         if type(obj) == "string" then obj, method, fn = _G, obj, method end
         local orig = obj[method]
