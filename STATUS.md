@@ -1,24 +1,73 @@
 # MyUI — status
 
-**Last updated:** 2026-11-21 · branch `mvp/m2-swap-bars` @ `1b2c2d6` (pushed) · 864 addon checks, harness 23, lint + deps clean
+**Last updated:** 2026-11-28 · `main` @ `ac7b56a` · release `v0.6.0`, beta `v0.6.0-12-gac7b56a` ·
+1051 addon checks, harness 24, lint + toc + deps clean
 
 Target: WoW Midnight 12.1.5, TOC `120105`. Reference source read at build **12.1.5.70783** (R1 diffed it against 12.1.0.69497).
 
 ---
 
-## Checkpoints (noted 2026-11-26)
+## Where things stand (2026-11-28)
 
-- **`efc14e7`** -- the last commit before the column rework: dock columns placed by Origin only,
-  panels capped at fixed sizes (`ROWS` / `ROWS_ALL`) and `FitRows`.
-- **`5976c2f`** -- the column rework (SPEC § 23, "A column, and how its panels share it"):
-  `Summon.Floor`, `Summon.Share`, overflow to the other column; every docked panel declares
-  rowH / want / prefer / min / chrome. To back it out: `git revert 5976c2f`.
+**Shipping.** MyUI is built and published by CI; nothing is deployed by hand any more.
 
-## Later (noted 2026-11-26)
+| Track | Trigger | Where | Tag |
+|---|---|---|---|
+| Release | tag `vX.Y.Z` on `main` | GitHub (Latest) + Forgejo | `vX.Y.Z` |
+| Beta | merge to `main` | GitHub prerelease + Forgejo, newest 10 kept | `vX.Y.Z-N-g<sha>` |
+| PR build | push to a PR | Forgejo only; deleted on close/merge | `pr<N>-<sha>` |
 
-- **Toasts need a redesign.** Mykel: "they are just too tiny and look like log entries."
+- `tools/release.sh` makes every build (`--dry-run`, `--pr N`, `--pr-close N`); `tools/ci.sh`
+  runs the checks. Workflows: `.forgejo/workflows/release.yml` (checks, PR builds, betas,
+  releases) and `.github/workflows/release.yml` (GitHub Releases from mirrored tags).
+- Forgejo push-mirrors to the public GitHub repo. GitHub refuses a commit whose author email
+  is private (GH007); every author on `main` must be the noreply address. A merge commit with
+  the wrong one was replaced on 2026-11-28 by forcing `main` back to the PR's commit.
+- Zips: `MyUI-<version>.zip` everywhere; `MyUI_Test-<version>.zip` on Forgejo only (test
+  kits). InterWoven installs from these; `/reload` picks up a changed file, a new file in the
+  .toc and a new addon folder (probe PR #11, 2026-11-28), no restart. InterWoven now changes
+  the active kit's addons while the game runs and tells the player to /reload.
+- Forgejo quirks met and handled in `release.sh`: a release made before its tag lands reads
+  1970 until the tag syncs (tag first, wait for the tag and the date); `POST /tags` left an
+  orphan row for `v0.6.0-3-gd18d4e2` (tags now pushed with git).
 
-## Pick up here (2026-11-21, evening) — round 005, "replace the chrome"
+**Built since round 005** (see SPEC for each):
+- **Who's online** is its own switch, apart from chat (`Switches.lua`, `Social.lua`).
+- **Panels end at the column**, not a row count (`Summon.ROWS_MAX`), so the notification
+  history shows "+N more" only when the column is full.
+- **Edit Mode layout kept across kits** (`Keep.lua`, SPEC "Putting MyUI's layout back"):
+  SavedVariables record which specs use MyUI's layout; once per login and on a spec change,
+  a spec moved off it is put back by `/myui layout keep ask|auto|off` (ask by default; switch
+  reloads). Layouts stay per screen size, character-type, built from code. A layout picked in
+  Edit Mode is the player's say; an InterWoven kit's `InterWovenLayoutWish` makes MyUI step
+  back. `/myui layout save` is gone.
+- **Features panel and standing down**: every switch as a row; a switch yields to a known
+  addon for the same job (`yields`).
+- **Column rework** (SPEC § 23): `Summon.Floor` / `Summon.Share`, overflow to the other
+  column. Checkpoints: `efc14e7` is the last commit before it; `git revert 5976c2f` backs it out.
+
+**Next:**
+1. **See the layout prompt in game** on Charon: a spec moved off MyUI's layout, the prompt,
+   "switch (reloads)", "keep this one".
+2. **Toasts need a redesign.** Mykel: "they are just too tiny and look like log entries."
+3. **Modular plan** (PLAN "Modular, and Forever"): parts declare flavors, off means absent,
+   the Forever build, role/class defaults.
+4. Carried from round 005: chat panel feedback; map stand-ins and hover extras; M3 hover
+   cards, alt-click casting, dispel dots.
+5. **Ops:** the orphan `v0.6.0-3-gd18d4e2` row in Forgejo's database on Cronus.
+
+**Working notes:** work on a branch, open a PR on Forgejo, merge (fast-forward or rebase
+avoids a merge commit; the account email is now the noreply address). `./smoke.sh` and check
+its exit status. Before a push, scan the diff for character / guild / friend names, local
+paths and WTF contents: the repo is public on GitHub; test fixtures use made-up names. The
+release token is read from a file and never printed. Taint log: `/console taintLog 2`,
+reproduce, `/reload`, read `Logs/taint.log`, then `taintLog 0`.
+
+---
+
+# History (newest first)
+
+## Round 005, "replace the chrome" (2026-11-21, evening)
 
 Direction (Mykel, PLAN): MyUI *replaces* Blizzard chrome, toast-oriented, UI when you need it;
 every replacement is a player switch. SPEC § 22–23 and the round-005 paragraphs after § 23 say
@@ -212,7 +261,7 @@ the screen is near-empty; in a fight too much comes back at once.
 
 ---
 
-## Where things stand
+## Where things stood (2026-08-27)
 
 | Phase | State |
 |---|---|
@@ -690,11 +739,7 @@ traces to a citation in `API-NOTES-12.1.md`.
 
 ## If picking up cold
 
-1. Read `CONTINUATION.md`, then this file, then `API-NOTES-12.1.md`, then the **amended**
-   handoff at `design/current` — `HANDBACK-RESPONSE.md`
-   first, since it says what changed and why, then `RULES.md` and `SPEC.md`.
-2. `./smoke.sh`, and `git tag -n99` for what each delivered phase actually contains.
-3. Phase 4: bars and low health, now including the summon hook.
-
-A phase is delivered when smoke is clean, `/myui audit` is clean in game, PLAN.md's
-acceptance test for it passes in game, and the tag is cut. See README for the convention.
+1. This file's top section, then `CONTINUATION.md`, `API-NOTES-12.1.md`, and
+   `design/current/` (`HANDBACK-RESPONSE.md`, then `RULES.md` and `SPEC.md`).
+2. `./smoke.sh`; `git tag -n99` for what each tagged build contains.
+3. The "Next" list at the top.
