@@ -1064,6 +1064,9 @@ function ApplyLayout(use)
     -- left as it is: other characters may be on it. A new one is only made
     -- when asked for.
     local want = Clear.LayoutName()
+    -- An InterWoven kit chose this layout by name (Keep.lua): update it in
+    -- place, never move to another screen size's.
+    if ns.Keep and ns.Keep.Wish() and Clear.IsMyLayout(current) then want = current end
     local dirty = false   -- added: the list itself must be saved
     local KIND = E.EditModeLayoutType.Character
     local mine, other, clash
@@ -1201,8 +1204,8 @@ function Clear.Apply()
     local adopted = Clear.Adopt()
     Clear.Defer("units", Clear.HideUnits)
     Clear.Defer("layout", function()
-        -- The kept layout first (Keep.lua): another kit may have changed
-        -- this spec's. Once a session; a spec change asks again.
+        -- MyUI's layout back first (Keep.lua), if another setup changed it
+        -- on a spec that uses it. Once a login; a spec change asks again.
         local kept
         if ns.Keep and not ns.Keep.checked then
             ns.Keep.checked = true

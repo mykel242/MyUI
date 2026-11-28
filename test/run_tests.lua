@@ -5609,100 +5609,105 @@ do
 end
 
 -- ---------------------------------------------------------------------------
-section("The kept Edit Mode layout (2026-11-28)")
+section("MyUI's layout, put back after another setup changed it (2026-11-28)")
 -- ---------------------------------------------------------------------------
 do
-    -- InterWoven: layouts live on Blizzard's servers, so a kit that picked
-    -- "Modern" leaves it active when the player comes back to MyUI's kit.
-    local K = ns.Keep
+    -- Which specs use MyUI's layout lives in MyUI's SavedVariables, which
+    -- travel with an InterWoven kit; the layout itself stays MyUI's own (per
+    -- screen size, a character layout, built from code).
+    local K, C = ns.Keep, ns.Clear
     local all, act = mock.layouts.layouts, mock.layouts.activeLayout
-    local keepWas = ns.db.clear.keep
-    local untouchedWas = ns.Clear.layoutUntouched
+    local keepWas, untouchedWas, reloadWas, printWas = ns.db.clear.keep, C.layoutUntouched, _G.ReloadUI, ns.Print
     ns.db.clear.keep = nil
-    local mine = ns.Clear.LayoutName()
-    local function fresh()
+    local mine = C.LayoutName()
+    local function fresh(active)
         mock.layouts.layouts = {
             { layoutName = "Theirs", layoutType = 1, systems = {} },
-            { layoutName = mine, layoutType = 2, systems = { { system = 0, systemIndex = 1, settings = {} } } },
+            { layoutName = mine, layoutType = 2, systems = {} },
         }
+        mock.layouts.activeLayout = active
         mock.editMode.saved, mock.editMode.active = nil, nil
     end
-    fresh()
-    mock.layouts.activeLayout = 4                       -- MyUI's
-    check("on MyUI's layout, it is kept, with its export string", K.Check() == "same"
-          and K.Kept() and K.Kept().name == mine and K.Kept().export ~= nil and K.SpecUses() == true)
-    check("  and nothing was saved or selected to learn it",
-          mock.editMode.saved == nil and mock.editMode.active == nil)
+    local printed = {}
+    ns.Print = function(t) printed[#printed + 1] = t end
 
-    mock.layouts.activeLayout = 1                       -- another kit picked Modern
-    local asked = K.Check()
-    check("another layout active: MyUI asks (the default), and switches nothing yet",
-          asked == "asked" and K.IsAsking() and mock.editMode.active == nil)
-    check("  the prompt names both", K.prompt.line1:GetText():find("Modern", 1, true) ~= nil
-          and K.prompt.line1:GetText():find(mine, 1, true) ~= nil)
+    fresh(4)
+    check("a spec on MyUI's layout is written down as using it", K.Check() == "learned" and K.Uses() == true
+          and mock.editMode.saved == nil and mock.editMode.active == nil)
+    fresh(1)                                              -- a kit picked Modern
+    check("another setup changed it: MyUI asks, and switches nothing yet",
+          K.Check() == "asked" and K.IsAsking() and mock.editMode.active == nil)
+    check("  \"Switch Edit Mode to '<this screen's>' for MyUI?\"",
+          K.prompt.line1:GetText() == ("Switch Edit Mode to '%s' for MyUI?"):format(mine)
+          and K.prompt.line2:GetText():find("Modern", 1, true) ~= nil)
     local reloaded = false
-    local reloadWas = _G.ReloadUI
     _G.ReloadUI = function() reloaded = true end
-    K.Accept(true)
-    check("  one click switches to it and reloads", mock.editMode.active == 4 and reloaded and not K.IsAsking())
-    _G.ReloadUI = reloadWas
+    K.Restore(true)
+    check("  one click puts this screen's layout back and reloads",
+          mock.layouts.activeLayout == 4 and reloaded and not K.IsAsking())
 
-    mock.layouts.activeLayout = 1
-    mock.editMode.active = nil
-    K.Check()
-    K.Decline()
-    check("\"keep this one\": this spec keeps its own, and is not asked again",
-          K.SpecUses() == false and K.Check() == nil and mock.editMode.active == nil)
-    K.SetSpecUses(true)
-
-    K.SetMode("auto")
-    check("auto: switches back by itself", K.Check() == "switched" and mock.editMode.active == 4)
-
-    -- Missing on this account: imported from the kept string.
+    -- Gone from the character: made again from code, as /myui layout use does.
     mock.layouts.layouts = { { layoutName = "Theirs", layoutType = 1, systems = {} } }
     mock.layouts.activeLayout = 3
     mock.editMode.saved, mock.editMode.active = nil, nil
-    check("missing on the account: imported from the kept string, then selected",
-          K.Check() == "switched" and mock.layouts.layouts[2] and mock.layouts.layouts[2].layoutName == mine
-          and mock.layouts.layouts[2].layoutType == 2 and mock.editMode.active == 4)
-
-    -- The account's limit: five of a type.
-    local full = {}
-    for i = 1, 5 do full[i] = { layoutName = "C" .. i, layoutType = 2, systems = {} } end
-    mock.layouts.layouts, mock.layouts.activeLayout = full, 1
-    mock.editMode.saved, mock.editMode.active = nil, nil
-    local ok, err = K.Accept(false)
-    check("  five character layouts already: it says so and touches nothing",
-          ok == nil and tostring(err):find("delete one", 1, true) ~= nil
-          and mock.editMode.saved == nil and mock.editMode.active == nil, err)
-
-    -- /myui layout save: the active layout, whatever it is, becomes MyUI's.
-    fresh()
-    mock.layouts.activeLayout = 3                       -- "Theirs"
-    run("layout save")
-    check("/myui layout save keeps the active layout as MyUI's", K.Kept().name == "Theirs" and K.SpecUses() == true)
-    mock.layouts.activeLayout = 4
-    check("  then MyUI's own no longer counts as it", K.Check() == "switched" and mock.editMode.active == 3)
-    run("layout keep off")
-    mock.layouts.activeLayout, mock.editMode.active = 4, nil
-    check("/myui layout keep off: nothing is compared", K.Mode() == "off" and K.Check() == nil and mock.editMode.active == nil)
-
-    -- The player choosing in Edit Mode is their say; MyUI's own calls are not.
+    K.SetMode("auto")
+    check("auto: put back by itself, made again if it is gone", K.Check() == "restored"
+          and mock.layouts.layouts[mock.layouts.activeLayout - 2].layoutName == mine
+          and mock.layouts.layouts[mock.layouts.activeLayout - 2].layoutType == 2)
+    K.SetMode("off")
+    fresh(1)
+    check("off: nothing", K.Check() == nil and mock.editMode.active == nil)
     K.SetMode("ask")
+
+    fresh(1)
+    K.Check()
+    K.Decline()
+    check("\"keep this one\": the spec keeps its own and is not asked again",
+          K.Uses() == false and K.Check() == nil and not K.IsAsking())
+    K.SetUses(nil)
+    check("a spec that never chose MyUI's is left alone", K.Check() == nil and mock.editMode.active == nil)
+
+    -- The player choosing in Edit Mode; MyUI's own calls do not count.
     local emf = _G.EditModeManagerFrame
     _G.EditModeManagerFrame = { IsShown = function() return true end }
-    mock.layouts.activeLayout = 4                       -- not the kept "Theirs"
+    mock.layouts.activeLayout = 4
     K.OnLayoutsUpdated()
-    check("choosing another layout in Edit Mode: this spec keeps its own", K.SpecUses() == false)
+    check("picking MyUI's in Edit Mode: this spec uses it", K.Uses() == true)
+    mock.layouts.activeLayout = 3
+    K.OnLayoutsUpdated()
+    check("  picking another: it does not", K.Uses() == false)
     _G.EditModeManagerFrame = { IsShown = function() return false end }
-    K.SetSpecUses(true)
+    K.SetUses(true)
     K.OnLayoutsUpdated()
-    check("  the same event with Edit Mode closed (MyUI's own call) changes nothing", K.SpecUses() == true)
+    check("  the same event with Edit Mode closed changes nothing", K.Uses() == true)
     _G.EditModeManagerFrame = emf
 
+    -- An InterWoven kit that sets a layout itself: MyUI steps back.
+    fresh(3)
+    printed = {}
+    K.warned = nil
+    _G.InterWovenLayoutWish = { layout = "Theirs" }
+    check("with an InterWoven layout wish, MyUI switches nothing", K.Check() == "deferred"
+          and not K.IsAsking() and mock.editMode.active == nil and mock.editMode.saved == nil)
+    check("  and says once that it is not MyUI's", #printed == 1 and printed[1]:find("This kit switches Edit Mode to 'Theirs'", 1, true) ~= nil)
+    K.Check()
+    check("  only once", #printed == 1)
+    run("layout use")
+    check("  /myui layout use will not switch against it", mock.editMode.active == nil
+          and printed[#printed]:find("InterWoven", 1, true) ~= nil)
+    _G.InterWovenLayoutWish = { layout = "" }
+    check("  an empty wish is no wish", K.Wish() == nil)
+    _G.InterWovenLayoutWish = nil
+
+    fresh(3)
+    run("layout use")
+    check("/myui layout use writes down that this spec uses it", K.Uses() == true and mock.layouts.activeLayout == 4)
+
     K.Dismiss()
+    K.warned = nil
+    ns.Print, _G.ReloadUI = printWas, reloadWas
     ns.db.clear.keep = keepWas
-    ns.Clear.layoutUntouched = untouchedWas
+    C.layoutUntouched = untouchedWas
     mock.layouts.layouts, mock.layouts.activeLayout = all, act
     mock.editMode.saved, mock.editMode.active = nil, nil
 end

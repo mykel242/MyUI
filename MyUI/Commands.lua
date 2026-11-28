@@ -251,7 +251,7 @@ local COMMANDS = {
     { "pages",        "the pages not in bar 1's place: mini (small, over it; default) | swap (hidden)" },
     { "taint",        "which Blizzard frames MyUI has tainted (Edit Mode, debuffs, cooldown viewers)" },
     { "map",          "the map on a key: toggles | calm (corner minimap up out of combat) | peek (only when summoned)" },
-    { "layout",       "preview where everything goes: toggles | use (MyUI's Edit Mode layout, for this character, on this spec) | save (the active layout is MyUI's) | keep ask|auto|off" },
+    { "layout",       "preview where everything goes: toggles | use (MyUI's Edit Mode layout, for this character, on this spec) | keep ask|auto|off (put it back when another setup changed it)" },
     { "profile",      "layout profiles: list | <name> to switch | save <name> | delete <name>" },
     { "place",        "where a part goes, this character and screen size: list | <part> <place> | reset" },
     { "move",         "nudge a part of the HUD: self | target | focus | bar | group | zone | timers <dx> <dy> (SPEC units)" },
@@ -389,31 +389,26 @@ local HANDLERS = {
     layout       = function(arg)
         arg = (arg or ""):lower():gsub("%s+$", "")
         local K = ns.Keep
-        if arg == "save" then
-            local name, err = K.Save()
-            if not name then ns.Print("layout: " .. tostring(err)) return end
-            ns.Print(("layout: %s is MyUI's for this character, and this spec uses it. "):format(K.Describe(name))
-                     .. ("When another kit changes it, MyUI %s."):format(
-                        K.Mode() == "auto" and "switches back" or K.Mode() == "ask" and "asks" or "does nothing (keep off)"))
-            return
-        end
         local mode = arg:match("^keep%s*(%a*)$")
         if mode then
             if mode ~= "" then
                 local ok, err = K.SetMode(mode)
                 if not ok then ns.Print("layout keep: " .. err) return end
             end
-            local kept = K.Kept()
-            ns.Print(("layout keep: %s. Kept: %s; this spec %s."):format(K.Mode(),
-                kept and K.Describe(kept.name) or "nothing yet (/myui layout save)",
-                K.SpecUses() == true and "uses it" or K.SpecUses() == false and "keeps its own" or "has not said"))
+            ns.Print(("layout keep: %s. This spec %s."):format(K.Mode(),
+                K.Uses() == true and ("uses MyUI's layout ('" .. ns.Clear.LayoutName() .. "' on this screen)")
+                or K.Uses() == false and "keeps its own" or "has not chosen (/myui layout use)"))
+            return
+        end
+        if arg == "use" and K.Wish() and not ns.Clear.IsMyLayout(K.Wish()) then
+            ns.Print(("layout: this kit switches Edit Mode to '%s' -- change the kit's layout in InterWoven"):format(K.Wish()))
             return
         end
         if arg == "use" then
             ns.Clear.Defer("layout-use", function()
                 local ok, err = ns.Clear.ApplyLayout(true)
-                -- Kept, so a kit that changes it can be undone (Keep.lua).
-                if ok and ns.Keep then ns.Keep.Save() end
+                -- Written down, so a setup that changes it can be undone (Keep.lua).
+                if ok then K.SetUses(true) end
                 if not ok then
                     ns.Print("layout: " .. tostring(err))
                 elseif ns.Clear.layoutUntouched then

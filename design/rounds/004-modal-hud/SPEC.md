@@ -746,18 +746,18 @@ hearthstone and the like on hover.
 
 ## 23. Switches and the quest tracker (round 005)
 
-**The kept layout** (`Keep.lua`, 2026-11-28). Edit Mode layouts, and which one each spec has
-active, live on Blizzard's servers, so an InterWoven kit cannot carry them. MyUI keeps the layout
-it is tuned for in its SavedVariables (name, type, Blizzard's export string; per character) and
-which specs use it. At login and on a spec change, out of combat, a spec that uses it but is on
-another layout is either asked (MyUI's own prompt, not a StaticPopup: "use MyUI's (reloads)" or
-"keep this one") or switched back (`/myui layout keep ask|auto|off`; ask by default). A layout
-missing from the account is imported from the string first, within Edit Mode's five per type.
-`/myui layout save` makes the active layout MyUI's; `/myui layout use` keeps MyUI's own. A layout
-the player picks in Edit Mode is their say for that spec. Taint: GetLayouts and the two
-Convert calls are reads; SaveLayouts and SetActiveLayout fire EDIT_MODE_LAYOUTS_UPDATED
-synchronously, so Blizzard places its frames inside MyUI's call -- hence a /reload after any
-switch (the prompt's click does it; auto says so).
+**Putting MyUI's layout back** (`Keep.lua`, 2026-11-28). MyUI's Edit Mode layouts stay as decided:
+one per screen size (Wide, Standard, Compact), character layouts (the account has few slots), built
+from code, on the specs that opt in (`/myui layout use`; defaults by role or class go here later).
+What changed is where the opt-in lives: in MyUI's SavedVariables, which travel with an InterWoven
+kit, not only as the spec's active layout on Blizzard's servers, which a setup without MyUI can
+change. Once per login and on a spec change, out of combat, a spec that uses MyUI's layout but is
+on another is put back per `/myui layout keep ask|auto|off` (ask by default: "Switch Edit Mode to
+'MyUI Wide' for MyUI?"; one click puts it back and reloads; "keep this one" opts the spec out).
+Putting back is `Clear.ApplyLayout(true)`, which makes the layout again if it is gone. A layout
+picked in Edit Mode is the player's say for that spec. If an InterWoven kit sets a layout itself
+(`InterWovenLayoutWish`), MyUI steps back and says so once. Taint: SetActiveLayout and SaveLayouts
+are not protected but fire EDIT_MODE_LAYOUTS_UPDATED synchronously -- hence the /reload.
 
 **Switches.** Every place MyUI replaces or hides Blizzard chrome is one player switch
 (`Switches.lua`): quests, chat, social (who's online; its own switch since 2026-11-26, "chat is a bigger lift … social is very useful already"), minimap, buffs, castbar, cooldowns, menu, meter, bars, unitframes,

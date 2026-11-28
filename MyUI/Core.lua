@@ -256,7 +256,7 @@ loader:SetScript("OnEvent", function(self, event, addon)
             { "map",          ns.Map      },
             -- After chat: adopting the log frees the edit box first.
             { "clearing",     ns.Clear    },
-            -- The Edit Mode layout MyUI is tuned for, kept across kits.
+            -- Which specs use MyUI's Edit Mode layout, carried with the kit.
             { "kept layout",  ns.Keep     },
             -- After clearing: MyUI's bar takes bar 1's place in the registry.
             { "action bar",   ns.Actions  },
