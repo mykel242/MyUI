@@ -10,3 +10,5 @@ test/ export-ignore
 tools/ export-ignore
 rules_lint.py export-ignore
 smoke.sh export-ignore
+.github/ export-ignore
+.forgejo/ export-ignore

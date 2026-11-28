@@ -1,0 +1,67 @@
+# GitHub Releases for the public mirror (github.com/mykel242/MyUI), so addon
+# managers that install from GitHub (WowUp and the like) can find MyUI.
+#
+# Forgejo is the source of truth and push-mirrors here; the mirror carries
+# git (branches and tags) but not Forgejo's releases. A vX.Y.Z tag arriving
+# through the mirror makes a GitHub Release with MyUI-<version>.zip, built
+# by the same tools/release.sh --dry-run that Forgejo's CI uses. Betas
+# (vX.Y.Z-N-gSHA) are not released here. MyUI_Test is a dev tool and stays
+# off GitHub: one zip per release also keeps addon managers from guessing.
+#
+# GitHub's own per-run token publishes; no token is stored anywhere.
+
+name: github-release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "An existing vX.Y.Z tag to release (e.g. v0.6.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: which tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${INPUT_TAG:-$GITHUB_REF_NAME}"
+          if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          else
+            echo "$tag is not vX.Y.Z (a beta, or not a release): nothing to do"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.tag.outputs.tag != ''
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+          fetch-depth: 0
+
+      - name: build MyUI-<version>.zip
+        if: steps.tag.outputs.tag != ''
+        run: tools/release.sh --dry-run
+
+      - name: publish the GitHub Release
+        if: steps.tag.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          version="${TAG#v}"
+          zip="dist/MyUI-$version.zip"
+          test -f "$zip"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$zip" --clobber
+          else
+            gh release create "$TAG" "$zip" --title "MyUI $version" --verify-tag \
+              --notes "MyUI $version. Unzip into World of Warcraft/_retail_/Interface/AddOns, or install from this repository in an addon manager."
+          fi
