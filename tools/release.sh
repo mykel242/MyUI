@@ -140,9 +140,8 @@ fi
 
 # Confirm what Forgejo made: the tag is there, on this commit, and the
 # release has a real date.
-# A tag just pushed reaches the API a moment later (2026-11-28: main's run
-# for v0.6.0-5-ge1f3197 stopped here, and by hand a minute later all was
-# well), so it is asked for a few times.
+# A tag just pushed may reach the API a moment later, so it is asked for a
+# few times.
 tagjson=""
 for wait in 0 2 3 5 10; do
     sleep "$wait"
@@ -152,12 +151,21 @@ done
 [ -n "$tagjson" ] || { echo "release: FAILED -- release $ID has no tag $TAG" >&2; exit 1; }
 got="$(json 'print(d["commit"]["sha"])' <<<"$tagjson")"
 [ "$got" = "$SHA" ] || { echo "release: FAILED -- tag $TAG is on $got, not $SHA" >&2; exit 1; }
-rel="$(curl -sS --fail-with-body -H @"$HDR" "$API/releases/$ID")" \
-    || { echo "release: FAILED -- could not read release $ID: $rel" >&2; exit 1; }
-made="$(json 'print(d["created_at"])' <<<"$rel")"
+# Forgejo files a pushed tag in the background; a release made before that
+# lands reads 1970-01-01 until it does (run 14, 2026-11-28: dated 1970 in
+# CI, 18:39 when read by hand minutes later). So the date is asked for a few
+# times, and only a date that never settles fails the run.
+made=""
+for wait in 0 2 3 5 10 20 30; do
+    sleep "$wait"
+    rel="$(curl -sS --fail-with-body -H @"$HDR" "$API/releases/$ID")" \
+        || { echo "release: FAILED -- could not read release $ID: $rel" >&2; exit 1; }
+    made="$(json 'print(d["created_at"])' <<<"$rel")"
+    case "$made" in 1970*|"") ;; *) break ;; esac
+done
 have="$(json 'print(" ".join(a["name"] for a in d.get("assets") or []))' <<<"$rel")"
 case "$made" in
-    1970*|"") echo "release: FAILED -- release $ID is dated '$made'" >&2; exit 1 ;;
+    1970*|"") echo "release: FAILED -- release $ID is still dated '$made' after a minute" >&2; exit 1 ;;
 esac
 echo "dated    $made"
 
