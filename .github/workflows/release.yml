@@ -1,12 +1,18 @@
 # GitHub Releases for the public mirror (github.com/mykel242/MyUI), so addon
-# managers that install from GitHub (WowUp and the like) can find MyUI.
+# managers that install from GitHub (WowUp, InterWoven) can find MyUI.
+#
+# Who gets what (2026-11-28, Mykel): releases and betas are for players and
+# test users, so they go to GitHub; PR builds are for the author and stay
+# on Forgejo.
 #
 # Forgejo is the source of truth and push-mirrors here; the mirror carries
-# git (branches and tags) but not Forgejo's releases. A vX.Y.Z tag arriving
-# through the mirror makes a GitHub Release with MyUI-<version>.zip, built
-# by the same tools/release.sh --dry-run that Forgejo's CI uses. Betas
-# (vX.Y.Z-N-gSHA) are not released here. MyUI_Test is a dev tool and stays
-# off GitHub: one zip per release also keeps addon managers from guessing.
+# git (branches and tags) but not Forgejo's releases. A tag arriving through
+# the mirror is built by the same tools/release.sh --dry-run that Forgejo's
+# CI uses, and published:
+#   vX.Y.Z           a release (Latest);
+#   vX.Y.Z-N-gSHA    a beta: a prerelease, the newest PRERELEASES_KEPT kept.
+# Only MyUI-<version>.zip: MyUI_Test is a dev tool, and one zip per release
+# keeps addon managers from guessing.
 #
 # GitHub's own per-run token publishes; no token is stored anywhere.
 
@@ -18,11 +24,14 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "An existing vX.Y.Z tag to release (e.g. v0.6.0)"
+        description: "An existing tag to publish (vX.Y.Z, or a beta's vX.Y.Z-N-gSHA)"
         required: true
 
 permissions:
   contents: write
+
+env:
+  PRERELEASES_KEPT: 10
 
 jobs:
   release:
@@ -35,9 +44,11 @@ jobs:
         run: |
           tag="${INPUT_TAG:-$GITHUB_REF_NAME}"
           if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"; echo "pre=false" >> "$GITHUB_OUTPUT"
+          elif [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+-g[0-9a-f]+$ ]]; then
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"; echo "pre=true" >> "$GITHUB_OUTPUT"
           else
-            echo "$tag is not vX.Y.Z (a beta, or not a release): nothing to do"
+            echo "$tag is neither a release nor a beta: nothing to do"
           fi
 
       - uses: actions/checkout@v4
@@ -55,13 +66,32 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.tag.outputs.tag }}
+          PRE: ${{ steps.tag.outputs.pre }}
         run: |
           version="${TAG#v}"
           zip="dist/MyUI-$version.zip"
           test -f "$zip"
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$zip" --clobber
+          elif [ "$PRE" = true ]; then
+            gh release create "$TAG" "$zip" --title "MyUI $version (beta)" --verify-tag --prerelease \
+              --notes "A beta: the newest build of MyUI's main branch, for testing. Releases are the ones without (beta)."
           else
-            gh release create "$TAG" "$zip" --title "MyUI $version" --verify-tag \
+            gh release create "$TAG" "$zip" --title "MyUI $version" --verify-tag --latest \
               --notes "MyUI $version. Unzip into World of Warcraft/_retail_/Interface/AddOns, or install from this repository in an addon manager."
           fi
+
+      - name: keep the newest betas
+        if: steps.tag.outputs.pre == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The tags themselves follow Forgejo through the mirror; only the
+          # GitHub Releases are pruned here.
+          gh release list --limit 100 --json tagName,isPrerelease,createdAt \
+            --jq "[.[] | select(.isPrerelease)] | sort_by(.createdAt) | reverse | .[$PRERELEASES_KEPT:] | .[].tagName" \
+          | while read -r old; do
+              [ -n "$old" ] || continue
+              gh release delete "$old" --yes
+              echo "pruned $old"
+            done
