@@ -2,10 +2,10 @@
 
 Verified against `Gethe/wow-ui-source` tag 12.1.0, build **12.1.0.69497**, read from
 `Interface/AddOns/Blizzard_APIDocumentationGenerated/`. Re-checked against **12.1.5.70783**
-(the live client, 2026-11-14) in R1 — see § 11 for what changed. Nothing here is recalled; every
-claim cites a file.
+(the live client, 2026-11-14) in R1 — see § 11 for what changed — and against **12.1.7.71423**
+(2026-12-12) — see § 14. Nothing here is recalled; every claim cites a file.
 
-Companion to `../Rebar/API-NOTES-12.1.md`, which covers frame walking, viewport and Edit
+Companion to `../_archive/Rebar/API-NOTES-12.1.md`, which covers frame walking, viewport and Edit
 Mode. This file covers only the mechanisms the HUD design rests on.
 
 ---
@@ -587,3 +587,61 @@ Two more facts for that decision:
   which recomputes and reapplies the global filter whenever a mode is pushed or popped, and
   applies `{}`/`{}` when none is. An addon calling it directly would be overwritten, and
   calling the manager's methods would taint it. Neither is a route.
+
+## 14. Patch check: 12.1.5.70783 → 12.1.7.71423 (2026-12-12)
+
+The live client is 12.1.7.71319. Rebar was archived on 2026-11-14, so the reference now lives at
+`~/Development/_archive/Rebar/reference/`: `wow-ui-source` is tag 12.1.7 (build 71423, one
+hotfix ahead of the client), and 12.1.5 and 12.1.0 are kept beside it for diffing. The bump to
+TOC `120107` rests on this section. **It has not been run in game yet.**
+
+**Method.** As in § 11: every file in `Blizzard_APIDocumentationGenerated` (623 → 650) was
+loaded and flattened to one normalised line per function, event, callback and table, then the
+two builds were diffed: **18 removed, 377 added, 211 changed**. That was intersected with the
+API surface MyUI and MyUI_Test use: every `C_` call, widget method (matched by name on any
+object, so it over-counts), global function, event string and enum. That came to 295 entries,
+49 of them events. Blizzard frames and functions MyUI names were checked for removal.
+
+### Result: nothing MyUI calls was removed, three entries changed
+
+1. **`PLAYER_LEVEL_UP`** gains a tenth payload field, `spiritDelta`, appended. `Bars.lua`
+   reads only the event name.
+2. **`GetFrameStrata` can now return a secret.** It carries
+   `SecretReturnsForAspect = FrameStrata`, and `SetFrameStrata` went from
+   `SecretArguments = NotAllowed` to `AllowedWhenUntainted`, adding that aspect. A frame
+   whose strata a secure caller set from a secret value now reports a secret strata. MyUI
+   sets strata only with literals on its own frames. It reads strata off Blizzard frames
+   only in diagnostics: the `Actions.lua` probe and `Outline.lua`, which `tostring()` the
+   result. `Commands.lua` already goes through `Compat.Get`. If a diagnostic ever errors on
+   a secret strata, route it the same way.
+3. **The `Guard.lua` sinks hold.** All six keep `SecretArguments = "AllowedWhenTainted"`.
+   `SimpleRegionAPIDocumentation.lua` and `SimpleFontStringAPIDocumentation.lua` are
+   byte-identical. In `SimpleStatusBarAPIDocumentation.lua`, `SetValue` moved from line 355 to
+   356 because `GetTimerDuration` gained a forbidden-aspect check (`QueryTimerDuration`); the
+   cite is updated. MyUI calls `SetTimerDuration`, not the getter.
+
+Also checked: all 53 Blizzard frames and functions MyUI names are still defined, including the
+`CompactRaidFrameManager_Expand`/`_Collapse` hook targets, `ChatFrame_SetChatFocusOverride`
+and the chat buttons `Stow.lua` quiets. `LowHealthFrame`'s source is unchanged (§ 4).
+
+### Changed around us — check in game
+
+4. **Edit Mode is no longer byte-identical** (it was in § 11). `EditModeManager.lua` changed by
+   about 370 lines: the bottom action bars can now stack relative to the first bar
+   (`ACTION_BARS_RELATIVE_TO_BASE_POSITIONING`), and `EDIT_MODE_LAYOUTS_UPDATED` wraps
+   `UpdateLayoutInfo` in a `pcall`. MyUI uses only `C_EditMode.GetLayouts`, `SaveLayouts`
+   and `SetActiveLayout`, which are unchanged. Clear's save-and-restore of the `MyUI` layout
+   is the thing to watch.
+5. **FrameXML: 753 files changed**, among them the action bars, chat frames, unit frames,
+   objective tracker, minimap, buff frame and cooldown viewer. They were not read line by
+   line. The capture harness, run against the shots approved on 12.1.5, is the check.
+
+### Heads-up for later phases (not yet used)
+
+6. **`ScriptedInput`** is a new forbidden aspect on `FocusEnter`, `FocusExit`, `MouseDown` and
+   `MouseUp`.
+7. **`C_UnitAuras.GetUnitAuras`** drops the blanket `Secret = true` and keeps
+   `ConditionalSecretContents`. **`C_ActionBar.FindSpellActionButtons`,
+   `HasSpellActionButtons` and `IsOnBarOrSpecialBar`** now return secrets.
+8. All of `C_Intl` and `C_Spell.IsSpellCrowdControl` went from `AllowedWhenTainted` to
+   `AllowedWhenUntainted`: an addon can no longer pass them a secret.

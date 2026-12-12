@@ -63,7 +63,7 @@ check("every file in the TOC was loaded", #ns.__loadedFiles == 36, #ns.__loadedF
 -- so these three must agree before one is cut. They drift silently otherwise,
 -- and the tag is the thing a cold pickup trusts.
 local toc = ns.__toc
-check("TOC targets retail 12.1 only", toc.Interface == "120105", toc.Interface)
+check("TOC targets retail 12.1 only", toc.Interface == "120107", toc.Interface)
 check("TOC saves to MyUIDB", toc.SavedVariables == "MyUIDB", toc.SavedVariables)
 -- Settings are account-wide so every alt gets the same HUD; the record of what
 -- happened is per character, because a whisper was addressed to who you were

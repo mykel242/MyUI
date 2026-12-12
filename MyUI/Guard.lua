@@ -24,7 +24,8 @@ local RULES = "see RULES.md -- forwarding a secret is legal, inspecting one is n
 -- Which widget setters actually accept a secret from a tainted (addon) caller
 -- is NOT uniform, and the obvious-looking call is often the one that refuses.
 -- Verified against Blizzard_APIDocumentationGenerated on build 12.1.0.69497,
--- re-checked unchanged (flags and line numbers) on 12.1.5.70783 in R1;
+-- re-checked unchanged (flags and line numbers) on 12.1.5.70783 in R1, and on
+-- 12.1.7.71423 (flags unchanged; SetValue moved down one line, API-NOTES § 14);
 -- see API-NOTES-12.1.md § 2. Anything not listed here is refused, because an
 -- unverified sink is a guess and this file does not guess.
 
@@ -32,7 +33,7 @@ local SANCTIONED = {
     -- method            = doc source for SecretArguments = "AllowedWhenTainted"
     SetAlpha             = "SimpleRegionAPIDocumentation.lua:123",
     SetVertexColor       = "SimpleRegionAPIDocumentation.lua:191",
-    SetValue             = "SimpleStatusBarAPIDocumentation.lua:355",
+    SetValue             = "SimpleStatusBarAPIDocumentation.lua:356",
     -- Phase 4, read at 12.1.5.70783. Text is how a secret number is shown:
     -- SetFormattedText formats in C, so "%d" never does Lua arithmetic on it
     -- (API-NOTES 9).

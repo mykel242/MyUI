@@ -3,7 +3,7 @@
 **Last updated:** 2026-11-28 · `main` @ `ac7b56a` · release `v0.6.0`, beta `v0.6.0-12-gac7b56a` ·
 1051 addon checks, harness 24, lint + toc + deps clean
 
-Target: WoW Midnight 12.1.5, TOC `120105`. Reference source read at build **12.1.5.70783** (R1 diffed it against 12.1.0.69497).
+Target: WoW Midnight 12.1.7, TOC `120107`. Reference source read at build **12.1.7.71423** (API-NOTES § 14 diffed it against 12.1.5.70783; R1 diffed that against 12.1.0.69497).
 
 ---
 

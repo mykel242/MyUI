@@ -19,9 +19,9 @@ Three directories, all separate git repos:
 | Path | What |
 |---|---|
 | `~/Development/MyUI` | **This.** The addon. |
-| `design/current` (in this repo) | The design handoff being built: `SPEC.md`, `PLAN.md`, `RULES.md`, and an HTML mock. A symlink into `design/rounds/`. Spec changes are commits here, alongside the code they govern. `~/Development/UI - Rebar` is a read-only archive. |
-| `~/Development/Rebar` | A *different* addon by the same author: frame-layout tooling, `editmode.py`, and `API-NOTES-12.1.md`. Source of `Compat.lua` and much ground truth. |
-| `~/Development/cc-addon` | `wowaddons.py` — deploys this addon to the live game folder. |
+| `design/current` (in this repo) | The design handoff being built: `SPEC.md`, `PLAN.md`, `RULES.md`, and an HTML mock. A symlink into `design/rounds/`. Spec changes are commits here, alongside the code they govern. `~/Development/_archive/UI - Rebar` is a read-only archive. |
+| `~/Development/_archive/Rebar` | Archived 2026-12-12. A *different* addon by the same author: frame-layout tooling, `editmode.py`, and `API-NOTES-12.1.md`. Source of `Compat.lua` and much ground truth. |
+| `~/Development/_archive/cc-addon` | `wowaddons.py`, retired 2026-11-26. InterWoven now installs MyUI from its release, beta or PR track. |
 
 The design is called **Rebar**; the addon is called **MyUI** because the layout project
 already owns that name, slash prefix and SavedVariables.
@@ -193,8 +193,8 @@ python3 ~/Development/cc-addon/wowaddons.py --update MyUI    # deploy to the liv
 ```
 
 `reference/audit/` holds four cloned addons (oUF, Plater, Cell, ShadowedUnitFrames) —
-gitignored, re-clonable, and the source of several findings. `~/Development/Rebar/reference/
-wow-ui-source` is Blizzard's 12.1 source; `./fetch-reference.sh` restores it.
+gitignored, re-clonable, and the source of several findings. `~/Development/_archive/Rebar/reference/
+wow-ui-source` is Blizzard's 12.1.7 source (12.1.5 and 12.1.0 beside it); `./fetch-reference.sh` restores it.
 
 ---
 

@@ -423,7 +423,7 @@ function M.install()
         end
     end
 
-    _G.GetBuildInfo = function() return "12.1.5", "70783", "Nov 2026", 120105 end
+    _G.GetBuildInfo = function() return "12.1.7", "71319", "Dec 2026", 120107 end
     _G.InCombatLockdown = function() return false end
     -- Reads the real TOC once loadAddon has parsed it. Hardcoding a version
     -- here meant the acceptance report printed the previous phase's number.

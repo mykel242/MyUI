@@ -5,7 +5,7 @@ Nothing is permanent. The bar, frames and panels are summoned by cursor proximit
 modifier, a state change or a key, and fade back when that stops being true. What happened
 while you weren't looking arrives as a toast and waits in a history.
 
-Retail only: **Midnight 12.1.5**, TOC `120105`. There is no Classic version; the curve APIs
+Retail only: **Midnight 12.1.7**, TOC `120107`. There is no Classic version; the curve APIs
 and Cooldown Manager it relies on don't exist there.
 
 The design lives in `design/current/`. `SPEC.md` is authoritative for every colour, alpha,
