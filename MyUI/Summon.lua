@@ -52,6 +52,9 @@ Summon.DOCK_TOP = -16
 -- there (bar, wings, your strip). A panel never grows into it -- it shows
 -- fewer rows and says "+N more" instead.
 Summon.BOTTOM_RESERVE = 230
+-- On a layout that is not MyUI's the cooldowns are not down there: room for
+-- Blizzard's menu and bags, should they come up.
+Summon.BOTTOM_OTHER = 100
 
 -- SPEC 7's one recorded exception, moved here from Center.lua so the two
 -- panels cannot drift apart: rgba(10,10,12,0.86).
@@ -559,7 +562,7 @@ function Summon.Origin(side)
                 -- leave the column less than MIN_SPAN of the screen: past
                 -- that, step aside instead.
                 local under = b - H - gap
-                local floor = U(Summon.BOTTOM_RESERVE)
+                local floor = U(Summon.Reserve())
                 local tooLow = H + under - floor < H * Summon.MIN_SPAN
                 if t - b > H / 2 or tooLow then
                     if side == "right" then x = math.min(x, l - W - gap) else x = math.max(x, r + gap) end
@@ -671,9 +674,20 @@ end
 -- column is full. A panel whose min does not fit moves to the other
 -- column, if there is room there.
 
+--- What is left free at the bottom now, in SPEC units. Read once a layout.
+function Summon.Reserve()
+    if not Summon.reserve then
+        local C = ns.Clear
+        local ok, name = pcall(C.ActiveLayoutName)
+        local other = ok and type(name) == "string" and not C.IsMyLayout(name)
+        Summon.reserve = other and Summon.BOTTOM_OTHER or Summon.BOTTOM_RESERVE
+    end
+    return Summon.reserve
+end
+
 --- The column's floor, in UI units up from the screen's bottom.
 function Summon.Floor(side)
-    local floor = U(Summon.BOTTOM_RESERVE)
+    local floor = U(Summon.Reserve())
     local ui = _G.UIParent
     local W = ui and ui.GetWidth and ui:GetWidth() or 0
     local H = ui and ui.GetHeight and ui:GetHeight() or 0
@@ -791,6 +805,7 @@ function Summon.Layout()
     -- they draw what they were given: once at a time.
     if Summon.busy then return end
     Summon.busy = true
+    Summon.reserve = nil
     local columns = { left = {}, right = {} }
     for _, c in pairs(Summon.all) do
         c.column = nil
@@ -799,7 +814,12 @@ function Summon.Layout()
             col[#col + 1] = c
         end
     end
-    local function byOrder(a, b) return (a.order or 0) < (b.order or 0) end
+    -- On the right the notifications come last: under the features.
+    local function Order(c)
+        if c.key == "history" and c.dock == "right" then return 7 end
+        return c.order or 0
+    end
+    local function byOrder(a, b) return Order(a) < Order(b) end
     for _, col in pairs(columns) do table.sort(col, byOrder) end
     Summon.Nudge()
     -- A panel whose least does not fit moves to the other column, last

@@ -259,8 +259,6 @@ function Map.Build()
     local d = S.DOCK.right
     panel:SetPoint(d.point, UIParent, d.point, U(d.x), U(d.y))
     local header = S.Chrome(panel, "Map")
-    -- The world through the map's square, not a dark board.
-    panel.__surface.bg:SetAlpha(0.45)
     panel.where = ns.Frames.Text(panel, 10, "textDim", "RIGHT")
     panel.where:SetPoint("RIGHT", header.size, "LEFT", -U(6), 0)
     panel.area = CreateFrame("Frame", nil, panel)

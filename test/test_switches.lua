@@ -180,7 +180,12 @@ if case == "new" or case == "old" then
           and Sm.all.features.dock == (light and "right" or "left"))
     check(light and "the quest list is up and pinned where the tracker was" or "the quest list is not forced open",
           (ns.Quests.open == true) == light and Sm.all.quests:IsPinned() == light)
+    check("the notifications are on the " .. (light and "right" or "left"), Sm.all.history.dock == (light and "right" or "left"))
     if light then
+        ns.Center.Open()
+        local _, under = ns.Center.panel:GetPoint(1)
+        check("  under the features panel", under == ns.Features.panel)
+        ns.Center.Close()
         check("  and drawn, not at rest", ns.Registry.Get("QuestList").target == 1, ns.Registry.Get("QuestList").target)
         for _, p in ipairs({ { "quests", "quests" }, { "social", "social" } }) do
             ns.Features.Flip(p[1], false)

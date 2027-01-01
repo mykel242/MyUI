@@ -5772,6 +5772,17 @@ do
               px >= 150 and near(py, Scale.U(-16)), px .. "," .. py)
         S.Set("group", true)
         _G.CompactPartyFrame = wasP
+        -- A layout of their own: no cooldowns low down to keep clear of.
+        do
+            local Sm, C = ns.Summon, ns.Clear
+            local wasN = C.ActiveLayoutName
+            local function With(name) C.ActiveLayoutName = function() return name, 3 end; Sm.reserve = nil return Sm.Reserve() end
+            check("a column runs further down on a layout that is not MyUI's",
+                  With("preset:1") == Sm.BOTTOM_OTHER and With("Mine") == Sm.BOTTOM_OTHER
+                  and With("MyUI Wide") == Sm.BOTTOM_RESERVE and With(nil) == Sm.BOTTOM_RESERVE)
+            C.ActiveLayoutName = wasN
+            Sm.reserve = nil
+        end
         -- Blizzard's party frame is shown, and empty, with no party.
         do
             local wasF, wasG, wasR = _G.PartyFrame, _G.IsInGroup, _G.IsInRaid

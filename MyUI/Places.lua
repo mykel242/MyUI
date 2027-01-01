@@ -50,7 +50,9 @@ end
 
 -- Someone new has the features panel on the right, under the minimap, where
 -- the quest tracker was; the left is Blizzard's party frames and meter.
-Places.NEW = { features = "right" }
+-- The notifications too, under it (Mykel, 2027-01-01: they moved down and up
+-- again with every party).
+Places.NEW = { features = "right", history = "right" }
 
 Places.BY_KEY = {}
 for _, part in ipairs(Places.PARTS) do Places.BY_KEY[part.key] = part end
