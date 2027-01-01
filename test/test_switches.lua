@@ -150,13 +150,19 @@ end
 
 if case == "new" or case == "old" then
     local light = case == "new"
-    for _, key in ipairs({ "bars", "unitframes", "group" }) do
+    for key in pairs(S.NEW_OFF) do
         check(key .. (light and " waits to be asked for" or " stays as it was"), S.On(key) == not light)
         if light then check("  and is absent", Absent(key)) end
     end
-    if light then check("Blizzard's bars, unit and group frames are untouched",
-                        Untouched({ bars = true, unitframes = true, group = true })) end
-    for _, key in ipairs({ "toasts", "quests", "social", "minimap" }) do check(key .. " is on", S.On(key)) end
+    for _, key in ipairs({ "toasts", "quests", "social" }) do check(key .. " is on", S.On(key)) end
+    if light then
+        check("of Blizzard's frames only the quest tracker is touched", Untouched(S.NEW_OFF))
+        check("  chat included", Untouched({ chat = true }))
+        check("  and Edit Mode is left alone", not S.WantsLayout())
+        local on = {}
+        for _, s in ipairs(S.LIST) do if S.On(s.key) then on[#on + 1] = s.key end end
+        check("three parts on and no more", #on == 3, table.concat(on, " "))
+    end
     check("the history opens", ns.Center.Open() ~= false and ns.Center.IsOpen())
     if light then
         S.Set("group", true)

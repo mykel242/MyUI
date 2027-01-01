@@ -829,7 +829,8 @@ touches the Blizzard frames it would cover; Edit Mode is left alone unless bars 
 Manager are on. `test/test_switches.lua` logs in once per switch to hold it to that. The "toasts"
 switch covers every notification source; "chat" covers MyUI's typing box too; Blizzard's pet frame
 goes with the unit frames. **Someone new** (a database MyUI made itself, `start = "light"`) starts
-without bars, unit frames or group frames, and with the history on; everyone else keeps what they had.
+with three parts: notifications (and their history), quests, who's online. The rest stays
+Blizzard's until asked for; everyone else keeps what they had.
 
 **Summoned panels** (`Summon.lua`, round 005 play: the history "seems stuck open"; the two
 panels "should match better"). The quest list and the history share one surface — SPEC 7's dark

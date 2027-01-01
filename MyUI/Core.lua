@@ -30,8 +30,8 @@ local function FreshDB()
     return {
         schema = SCHEMA_VERSION,
         addon  = { version = ns.version, phase = ns.phase },
-        -- Someone new: no bars, unit or group frames until asked for
-        -- (Switches.NEW_OFF), and the notifications and their history on.
+        -- Someone new: notifications with their history, quests and who's
+        -- online; the rest waits to be asked for (Switches.NEW_OFF).
         start  = "light",
         extras = true,
         -- Per-frame alpha overrides land here in Phase 5.

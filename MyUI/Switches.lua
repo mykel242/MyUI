@@ -71,7 +71,10 @@ Switches.DEFAULT_OFF = { chat = true }
 -- starts with the parts that sit beside any other UI; these wait to be asked
 -- for. New is a database MyUI made itself (Core: start = "light"); everyone
 -- who was here before keeps what they had.
-Switches.NEW_OFF = { bars = true, unitframes = true, group = true }
+-- So does everything that only tucks a piece of Blizzard's away: a minimap or
+-- a bag bar gone without being asked about reads as broken.
+Switches.NEW_OFF = { bars = true, unitframes = true, group = true, minimap = true, buffs = true, castbar = true,
+                     cooldowns = true, menu = true, meter = true }
 
 -- 2026-11-26 (Mykel: "ensure that MyUI is modular enough that users can
 -- disable some or all of it to work with whatever addon build out they

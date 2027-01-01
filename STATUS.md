@@ -51,6 +51,9 @@ Target: WoW Midnight 12.1.7, TOC `120107`. Reference source read at build **12.1
    "switch (reloads)", "keep this one".
 2. **See in game** (branch `fix/size-toasts-panels`, 2027-01-01): the HUD at its real size on 4K,
    `/myui size`, toasts as cards at the top centre, panels that stay until closed.
+   Then `feat/off-means-off`: off draws nothing, and someone new starts with notifications, quests
+   and who's online only. **Later:** a "you can try this feature" nudge, so new users find the rest
+   (Mykel, 2027-01-01).
 3. **Modular plan** (PLAN "Modular, and Forever"): parts declare flavors, off means absent,
    the Forever build, role/class defaults.
 4. Carried from round 005: chat panel feedback; map stand-ins and hover extras; M3 hover
