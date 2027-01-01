@@ -100,15 +100,17 @@ SHA="$(git rev-parse HEAD)"
 
 # 2. The version, from git.
 # A prerelease's tag (vX.Y.Z-N-gSHA) is never a base for the next one's name.
+# Nor is a PR build's (pr<N>-<sha>): PR #15, fast-forwarded with its build still
+# there, made a "beta" called pr15-e609cb2-0-ge609cb2 that no track offers.
 EXACT="$(git tag --points-at HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)"
 if [ -n "$PR" ]; then
-    base="$(git describe --tags --long --exclude 'v*-[0-9]*-g[0-9a-f]*')"
+    base="$(git describe --tags --long --match 'v[0-9]*' --exclude 'v*-[0-9]*-g[0-9a-f]*')"
     TAG="pr$PR-${SHA:0:7}"; PRERELEASE=true; VERSION="${base#v}-pr$PR"
     NAME="PR #$PR: ${PR_TITLE:-pull request $PR}"
 elif [ -n "$EXACT" ]; then
     TAG="$EXACT"; PRERELEASE=false; VERSION="${TAG#v}"; NAME="$VERSION"
 else
-    TAG="$(git describe --tags --long --exclude 'v*-[0-9]*-g[0-9a-f]*')"; PRERELEASE=true
+    TAG="$(git describe --tags --long --match 'v[0-9]*' --exclude 'v*-[0-9]*-g[0-9a-f]*')"; PRERELEASE=true
     VERSION="${TAG#v}"; NAME="$VERSION"
 fi
 
