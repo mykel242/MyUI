@@ -193,6 +193,7 @@ local function KeyText(cmd)
     local text = _G.GetBindingText and _G.GetBindingText(key, 1) or key
     return (tostring(text or ""):gsub("ALT%-", "Alt-"):gsub("CTRL%-", "Ctrl-"):gsub("SHIFT%-", "Shift-"))
 end
+Actions.KeyText = KeyText
 
 -- MyUI's own keybind text, top-left (button grammar, round 004). Blizzard's
 -- HotKey reads ACTIONBUTTON..GetID() -- these buttons have no ID -- and

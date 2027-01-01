@@ -5169,8 +5169,8 @@ do
         local function Ends(t) return -select(5, t:GetPoint(1)) + t:GetHeight() end
         Sm.PaintScroll(c)
         local top = At()
-        check("  a line one pixel wide at its left edge says how much of it shows", line.track:IsShown() and line.thumb:IsShown()
-              and near(line.thumb:GetWidth() * c.k, Scale.Hairline()) and select(4, line.thumb:GetPoint(1)) == 0
+        check("  a line one pixel wide at its right edge says how much of it shows", line.track:IsShown() and line.thumb:IsShown()
+              and near(line.thumb:GetWidth() * c.k, Scale.Hairline()) and line.thumb:GetPoint(1) == "TOPRIGHT" and select(4, line.thumb:GetPoint(1)) == 0
               and near(line.thumb:GetHeight() / line.track:GetHeight(), #first / 30)
               and near(top, -select(5, line.track:GetPoint(1))))
         C.panel.scripts.OnMouseWheel(C.panel, -1)
@@ -5935,6 +5935,17 @@ do
     S.Set("quests", true)
     PutAway()
     check("it has rows and no buttons under them", F.panel.__footer == nil)
+    check("its status line tells your keys, Peek first, and where to set one", (function()
+        local was, keys = _G.GetBindingKey, {}
+        _G.GetBindingKey = function(cmd) return keys[cmd] end
+        F.driver:Fire("UPDATE_BINDINGS")
+        local none = F.panel.note:GetText()
+        keys.MYUI_PEEK, keys.MYUI_MAP = "ALT-Z", "N"
+        F.driver:Fire("UPDATE_BINDINGS")
+        local some = F.panel.note:GetText()
+        _G.GetBindingKey = was
+        return none == "No Peek key. Set one in Keybindings, under MyUI." and some == "Peek: Alt-Z  \194\183  Map: N", none .. " | " .. some
+    end)())
     check("names read alike: each panel, its bar and its row say the same, every noun a capital", (function()
         for key, pk in pairs(F.PANELS) do
             local c, label = ns.Summon.all[pk], S.BY_KEY[key].label

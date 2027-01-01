@@ -133,13 +133,27 @@ function Features.Word(s, on)
     return on and "On" or "Off"
 end
 
---- The note line when nothing is pointed at.
+-- The keys worth knowing, in this order; only the ones that are set.
+Features.KEYS = { { "MYUI_PEEK", "Peek" }, { "MYUI_MAP", "Map" }, { "MYUI_QUESTS", "Quests" },
+                  { "MYUI_CENTER", "Notifications" }, { "MYUI_SOCIAL", "Who's Online" }, { "MYUI_TALK", "Chat" } }
+
+--- The status line, when nothing is pointed at: what waits for a reload, else
+-- your keys (Mykel, 2027-01-01: "what is the PEEK key anything else?").
 function Features.Hint()
     local n = Features.WaitingCount()
     if n > 0 then
         return ("%d change%s wait%s. Type /reload to apply."):format(n, n == 1 and "" or "s", n == 1 and "s" or "")
     end
-    return "On: MyUI's. Off or Shown: Blizzard's."
+    local says = {}
+    for i, k in ipairs(Features.KEYS) do
+        local key = ns.Actions.KeyText(k[1])
+        if key ~= "" then
+            says[#says + 1] = k[2] .. ": " .. key
+        elseif i == 1 then
+            return "No Peek key. Set one in Keybindings, under MyUI."
+        end
+    end
+    return table.concat(says, "  \194\183  ")
 end
 
 --- What its bar says, folded.
@@ -253,6 +267,10 @@ function Features.OnLogin()
     -- only if it is attached by then (Summon.Restore). Charon play: "the
     -- features panel did not stay after the reload despite being pinned".
     Features.Build()
+    local d = CreateFrame("Frame", "MyUIFeaturesDriver", UIParent)
+    d:RegisterEvent("UPDATE_BINDINGS")
+    d:SetScript("OnEvent", function() Features.Refresh() end)
+    Features.driver = d
 end
 
 ns.Features = Features

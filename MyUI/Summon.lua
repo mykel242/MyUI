@@ -420,7 +420,7 @@ function Summon.Scroll(c, total, cap, token, flip)
 end
 
 --- Where you are in a list longer than its panel: one pixel wide down the
--- panel's left edge, the part on screen lit (Mykel, 2027-01-01: "like a
+-- panel's right edge, the part on screen lit (Mykel, 2027-01-01: "like a
 -- scrollbar but not interactive"). Nothing when everything fits.
 function Summon.PaintScroll(c)
     local s, f = c.scroll, c.frame
@@ -446,7 +446,7 @@ function Summon.PaintScroll(c)
         t:SetWidth(Scale.Hairline() / c.k)
         t:SetHeight(p[2])
         t:ClearAllPoints()
-        t:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -top - p[1])
+        t:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -top - p[1])
         t:Show()
     end
     return true
