@@ -335,6 +335,7 @@ Quests.HUE = { quest = "notifAmber", world = "notifBlue", event = "notifGreen", 
 Quests.DOT = ns.Summon.DOT
 
 local frame, rows, details, card = nil, {}, {}, nil
+local srows = {}         -- the scenario's: its name, then its goals
 
 local function Inner()
     return U(Quests.WIDTH - 2 * ns.Summon.PAD)
@@ -430,6 +431,7 @@ local function SetMouse(on)
         h.close:EnableMouse(on)
     end
     for _, r in ipairs(rows) do r:EnableMouse(on and r.line ~= nil) end
+    for _, r in ipairs(srows) do r:EnableMouse(on and r.line ~= nil) end
     if frame then ns.Summon.Mouse(frame, on) end
 end
 
@@ -467,7 +469,8 @@ local function Build()
         rowH = function() return U(Quests.ROW) end,
         -- The waypoint quest's objectives are chrome: they show whatever
         -- the share.
-        chrome = function() return ns.Summon.Height(Quests.PinnedHeight(), true, true) end,
+        chrome = function() return ns.Summon.Height(Quests.PinnedHeight() + Quests.ScenarioHeight(), true, true) end,
+        above = function() return Quests.ScenarioHeight() end,
         want = function() return math.min(select(3, Quests.Lines()), Quests.MAX_ALL_ROWS) end,
         prefer = function() return Quests.MAX_QUESTS end,
         expanded = function() return Quests.expanded end,
@@ -586,6 +589,106 @@ function Quests.SetExpanded(on)
     return Quests.expanded == true
 end
 
+--- The scenario's room over the quests (0 outside one).
+function Quests.ScenarioHeight()
+    local s = Quests.scenario
+    return s and (1 + #s.goals) * U(Quests.ROW) + U(6) or 0
+end
+
+--- The instance you are in, over the quests: its name and tier, then each
+-- goal with its count and a bar. All of it, always: it does not scroll.
+function Quests.PaintScenario()
+    local s = Quests.scenario
+    local pad, indent = ns.Summon.PAD, Quests.DOT + ns.Summon.GAP
+    local y = ns.Summon.Top(true)
+    local function Put(i, text, status, x)
+        local r = srows[i]
+        if not r then
+            r = Row()
+            r.status:SetWidth(U(70))
+            srows[i] = r
+        end
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", frame, "TOPLEFT", U(pad), -y)
+        r.text:ClearAllPoints()
+        r.text:SetPoint("TOPLEFT", r, "TOPLEFT", U(indent), -U(3))
+        -- As much room as the status leaves.
+        if status ~= "" then r.text:SetPoint("TOPRIGHT", r.status, "TOPRIGHT", -U(8 + 6.5 * #status), 0)
+        else r.text:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, -U(3)) end
+        r.text:SetText(text)
+        r.status:SetText(status)
+        r.status:Show()
+        r.trough:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", U(indent), U(4))
+        r.trough:Hide(); r.fill:Hide(); r.dot:Hide()
+        r:Show()
+        y = y + U(Quests.ROW)
+        return r
+    end
+    if s then
+        local r = Put(1, s.name, s.note or "")
+        r.dot:SetHue(Quests.HUE.event)
+        r.dot:Show()
+        r.text:SetTextColor(Palette.Get("textPrimary"))
+        r.status:SetTextColor(Palette.Get(s.complete and "notifGreen" or "notifAmber"))
+        r.line = { q = { title = s.name, objectives = {}, notes = s.notes } }
+        for i, g in ipairs(s.goals) do
+            r = Put(i + 1, g.text, g.status)
+            local hue = g.done and "notifGreen" or g.failed and "danger" or "textPrimary"
+            r.text:SetTextColor(Palette.Get(g.done and "textDim" or hue))
+            r.status:SetTextColor(Palette.Get(hue))
+            if g.frac then
+                r.fill:SetColorTexture(Palette.Get(g.timed and "notifAmber" or "fill"))
+                r.fill:SetWidth(math.max((Inner() - U(indent)) * g.frac, 0.01))
+                r.trough:Show(); r.fill:Show()
+            end
+            r.line = { q = { title = g.text, objectives = {} } }
+        end
+        if not frame.under then frame.under = ns.Summon.Hairline(frame, "trough") end
+        frame.under:ClearAllPoints()
+        frame.under:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y)
+        frame.under:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -y)
+        frame.under:Show()
+    elseif frame.under then
+        frame.under:Hide()
+    end
+    for i = s and #s.goals + 2 or 1, #srows do
+        srows[i].line = nil
+        srows[i]:Hide()
+    end
+end
+
+function Quests.ScenarioRows() return unpack(srows) end
+
+--- Once a second while something in it counts down.
+function Quests.Tick()
+    if Quests.ticking or not (Quests.scenario and Quests.scenario.timed) then return end
+    Quests.ticking = true
+    C_Timer.After(1, function()
+        Quests.ticking = nil
+        if not (Quests.Active() and frame) then return end
+        local had = Quests.ScenarioHeight()
+        Quests.scenario = ns.Scenario.Read()
+        if Quests.ScenarioHeight() ~= had then return Quests.Refresh() end
+        Quests.PaintScenario()
+        ns.Summon.PaintBar(Quests.summon)      -- nothing unless folded
+        Quests.Tick()
+    end)
+end
+
+local looking = false
+--- The scenario moved: say what was met, and draw it. Its events come in
+-- bursts too.
+function Quests.ScenarioSoon()
+    if looking then return end
+    looking = true
+    C_Timer.After(Quests.SETTLE, function()
+        looking = false
+        if not Quests.Active() then return end
+        for _, text in ipairs(ns.Scenario.Met(ns.Scenario.Read())) do Say("Done: " .. text) end
+        Quests.Refresh()
+    end)
+end
+
 local function Paint(r, l)
     r.text:ClearAllPoints()
     -- The kind's square leads, as in the history.
@@ -614,11 +717,14 @@ end
 
 function Quests.Refresh()
     if not frame then return end
+    Quests.scenario = ns.Scenario.Read()
     local lines, more, total = Quests.Lines()
     local pad = ns.Summon.PAD
     local chosen = Quests.PaintChips()
     frame.__header.title:SetText(chosen and ("Quests \194\183 " .. chosen) or "Quests")
-    local y, d = ns.Summon.Top(true), 0
+    Quests.PaintScenario()
+    Quests.Tick()
+    local y, d = ns.Summon.Top(true) + Quests.ScenarioHeight(), 0
     local function Place(r)
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", frame, "TOPLEFT", U(pad), -y)
@@ -656,7 +762,7 @@ function Quests.Refresh()
     end
     -- "+N more" / "fewer" in the footer, as on every panel.
     Quests.footer = ns.Summon.PaintMore(frame, more, Quests.expanded)
-    if #lines == 0 then
+    if #lines == 0 and not Quests.scenario then
         used = 1
         local r = RowAt(1)
         Paint(r, { text = Quests.filter and ("No " .. Quests.KIND_LABEL[Quests.filter]) or "No quests",
@@ -679,15 +785,27 @@ end
 --- The list's first few, for the card beside its bar.
 function Quests.Peek(limit)
     local out = {}
-    for i, l in ipairs((Quests.Lines())) do
-        if i > limit then break end
-        out[i] = { mark = Quests.HUE[l.kind], text = l.text, note = l.status }
+    for _, g in ipairs(Quests.scenario and Quests.scenario.goals or {}) do
+        if #out < limit then
+            out[#out + 1] = { mark = Quests.HUE.event, text = g.text, note = g.status }
+        end
+    end
+    for _, l in ipairs((Quests.Lines())) do
+        if #out >= limit then break end
+        out[#out + 1] = { mark = Quests.HUE[l.kind], text = l.text, note = l.status }
     end
     return out
 end
 
 --- What its bar says, folded: what is done, or how many there are.
 function Quests.Summary()
+    -- In an instance, the goal at hand.
+    local s = ns.Scenario.Read()
+    if s then
+        local g = ns.Scenario.Next(s)
+        if not g then return s.name .. (s.note and " \194\183 " .. s.note or ""), nil, Quests.HUE.event end
+        return (g.status ~= "" and (g.status .. " ") or "") .. g.text, nil, Quests.HUE.event
+    end
     local n, ready, first, way, kind, wayKind = 0, 0, nil, nil, nil, nil
     local tracked = API("C_SuperTrack.GetSuperTrackedQuestID")
     for _, item in ipairs(Quests.Items()) do
@@ -733,6 +851,7 @@ function Quests.ShowCard(row)
     for _, o in ipairs(l.q.objectives) do
         Line(Quests.ObjectiveText(o, l.q.title), o.done and "notifGreen" or "textDim")
     end
+    for _, note in ipairs(l.q.notes or {}) do Line(note, "textDim") end
     if l.offer then Line("A new quest. Click to read it.", "notifAmber")
     elseif l.q.click then Line("Done. Click to finish it.", "notifAmber")
     elseif l.q.complete then Line("Ready to turn in.", "notifGreen") end
@@ -855,7 +974,17 @@ Quests.EVENTS = {
         Quests.snapshot[questID] = nil
     end,
     PLAYER_ENTERING_WORLD = function() Soon() end,
+    -- Scenario.lua: the delve, dungeon or keystone run you are in.
+    UPDATE_UI_WIDGET = function(w)
+        local set = Quests.scenario and Quests.scenario.set
+        if set and type(w) == "table" and w.widgetSetID == set then Quests.ScenarioSoon() end
+    end,
 }
+for _, event in ipairs({ "SCENARIO_UPDATE", "SCENARIO_CRITERIA_UPDATE", "SCENARIO_COMPLETED", "ACTIVE_DELVE_DATA_UPDATE",
+                         "SCENARIO_CRITERIA_SHOW_STATE_UPDATE", "WORLD_STATE_TIMER_START", "WORLD_STATE_TIMER_STOP",
+                         "CHALLENGE_MODE_DEATH_COUNT_UPDATED" }) do
+    Quests.EVENTS[event] = function() Quests.ScenarioSoon() end
+end
 
 --- show: switched on just now, so the list comes up (Summon: Present).
 function Quests.Enable(show)

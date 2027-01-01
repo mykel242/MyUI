@@ -38,7 +38,7 @@ same job is loaded (Bartender4, Details, ElvUI and so on).
 | Switch | MyUI's version |
 |---|---|
 | Notifications | loot, mail, quests and gains as cards, kept in a list |
-| Quests | progress as cards; the list on a key, by kind |
+| Quests | progress as cards; the list on a key, by kind, with the delve or dungeon you are in |
 | Chat | MyUI's chat panel in place of Blizzard's |
 | Who's Online | friends and guild online, on a key; a card as they come on |
 | Map | out of the corner; the map on a key |

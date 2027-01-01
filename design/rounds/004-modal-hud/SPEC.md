@@ -867,6 +867,12 @@ friends, guild. Chat: how many are new. MyUI: changes waiting for a reload (ambe
 **Home** ("features is really MyUI home and should never be fully offscreen"): the features panel, titled MyUI, folds
 where the others close (×, Escape, its key, an unpinned panel in a fight) and sits above the lists in its column, so it
 stays put. Someone new starts with it open, everyone else with it folded.
+**Where you are** (`Scenario.lua`, 2027-01-01, Mykel of Blizzard's delve tracker: "we need a version of this"). In a
+delve, a dungeon, a keystone run or any scenario the quest list starts with it, above the quests and never scrolled
+away: its name and tier (or `+10`, or `Stage 2/4`), then each goal with its count and a bar; a keystone run's time left
+and deaths. Pointing at the name lists a delve's lives and what is active there. A goal met gets a card; the steps
+towards it do not. Folded, the bar names the first goal not done. Not there: a scenario's own clickable spells, and
+the extra widgets some events hang in Blizzard's tracker.
 **Scrolling**: a list longer than its panel takes the mouse wheel, and a line one pixel wide down its right edge shows which part is on screen; "+N more" gives it more room if the column has any,
 else turns the page, and at the end goes back to the top. Hiding the whole UI (Alt-Z, a cinematic) is not a close.
 **Each panel has its own size** (2027-01-01): small 0.7, medium 0.85, large 1, three squares in its header with its own lit;

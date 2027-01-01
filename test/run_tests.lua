@@ -79,7 +79,7 @@ end
 section("Load")
 -- ---------------------------------------------------------------------------
 
-check("every file in the TOC was loaded", #ns.__loadedFiles == 36, #ns.__loadedFiles)
+check("every file in the TOC was loaded", #ns.__loadedFiles == 37, #ns.__loadedFiles)
 
 -- Each delivered phase gets an annotated git tag named after the TOC version,
 -- so these three must agree before one is cut. They drift silently otherwise,
@@ -4622,6 +4622,105 @@ do
           #said == 1 and said[1] == "Lost Letter -- ready to turn in", said[1])
     check("a progress bar reads as a percentage", Q.ObjectiveText(
           { text = "", bar = true, have = 45 }, "Clear the camp") == "Clear the camp 45%")
+
+    -- Mykel, 2027-01-01, of Blizzard's delve tracker: "we need a version of this".
+    do
+        local keep = {}
+        for _, n in ipairs({ "C_ScenarioInfo", "C_Scenario", "C_UIWidgetManager", "C_ChallengeMode", "C_Spell",
+                             "GetWorldElapsedTimers", "GetWorldElapsedTime" }) do keep[n] = _G[n] end
+        local wasQ, wasE, wasT = mock.quests, _G.Enum.UIWidgetVisualizationType, _G.Enum.WorldElapsedTimerTypes
+        _G.Enum.UIWidgetVisualizationType = { ScenarioHeaderDelves = 29 }
+        _G.Enum.WorldElapsedTimerTypes = { None = 0, ChallengeMode = 1, ProvingGround = 2 }
+        local function Crit(id, text, have, need, more)
+            local c = { criteriaID = id, description = text, quantity = have, totalQuantity = need, completed = false,
+                        failed = false, duration = 0, elapsed = 0, isWeightedProgress = false, isFormatted = false }
+            for k, v in pairs(more or {}) do c[k] = v end
+            return c
+        end
+        local crits = { Crit(1, "Forces defeated", 46, 100, { isWeightedProgress = true }),
+                        Crit(2, "Hex stick used", 12, 20), Crit(3, "Shrine activated (Optional)", 0, 1) }
+        local info = { name = "Delves", currentStage = 1, numStages = 1, scenarioID = 7 }
+        local step = { title = "Testdelve", description = "", numCriteria = 3, widgetSetID = 842 }
+        _G.C_ScenarioInfo = { GetScenarioInfo = function() return info end, GetScenarioStepInfo = function() return step end,
+                              GetCriteriaInfo = function(i) return crits[i] end }
+        _G.C_Scenario = { ShouldShowCriteria = function() return true end }
+        _G.C_UIWidgetManager = { GetAllWidgetsBySetID = function(s) return s == 842 and { { widgetID = 5, widgetType = 29 } } or {} end,
+            GetScenarioHeaderDelvesWidgetVisualizationInfo = function()
+                return { shownState = 1, headerText = "Testdelve", tierText = "3", spells = { { spellID = 9, shownState = 1 } },
+                         currencies = { { text = "4", leadingText = "Lives" } } }
+            end }
+        _G.C_Spell = setmetatable({ GetSpellName = function() return "Testaffix" end }, { __index = keep.C_Spell })
+        mock.quests = { { id = 102, title = "Lost Letter", objectives = {} } }
+        Q.Open()
+        Q.Refresh()
+        local function Shown()
+            local t = {}
+            local kids = {}
+            for _, l in ipairs({ Q.ScenarioRows() }) do kids[#kids + 1] = l end
+            for _, r in ipairs(kids) do if r:IsShown() then t[#t + 1] = r.text:GetText() .. "=" .. r.status:GetText() end end
+            return table.concat(t, "; ")
+        end
+        check("in a delve the quest list starts with it: name, tier, each goal with its count",
+              Shown() == "Testdelve=Tier 3; Forces defeated=46%; Hex stick used=12/20; Shrine activated (Optional)=", Shown())
+        local _, forces, _, shrine = Q.ScenarioRows()
+        check("  a bar for what counts, none for a single thing", forces.fill:IsShown() and not shrine.fill:IsShown()
+              and near(forces.fill:GetWidth() / (Scale.U(ns.Summon.WIDTH - 2 * ns.Summon.PAD - Q.DOT - ns.Summon.GAP)), 0.46))
+        check("  the quests come under it", -select(5, Q.rows[1]:GetPoint(1)) >= ns.Summon.Top(true) + 4 * Scale.U(Q.ROW))
+        Q.ShowCard((Q.ScenarioRows()))
+        check("  pointed at, its lives and what is active there", Q.card.lines[2]:GetText() == "Lives 4"
+              and Q.card.lines[3]:GetText() == "Testaffix")
+        Q.HideCard()
+        local says = Q.Summary()
+        check("  folded, its bar names the goal at hand", says == "46% Forces defeated", says)
+        check("  and a card lists them all", Q.Peek(8)[3].text == "Shrine activated (Optional)")
+        -- Goals met are said once; the count itself is on the list.
+        ns.Scenario.Met(ns.Scenario.Read())
+        crits[2].quantity = 19
+        ns.Toast.Clear()
+        Q.driver:Fire("SCENARIO_CRITERIA_UPDATE", 2)
+        mock.advance(ns, 0.5, 4)
+        local quiet = not ns.Toast.IsSpeaking()
+        crits[2].quantity, crits[2].completed = 20, true
+        Q.driver:Fire("SCENARIO_CRITERIA_UPDATE", 2)
+        mock.advance(ns, 0.5, 4)
+        check("  a goal met gets a card, a step towards it does not", quiet and ns.Toast.live[1]
+              and ns.Toast.live[1].name == "Done: Hex stick used" and Shown():find("Hex stick used=Done", 1, true) ~= nil)
+        ns.Toast.Clear()
+        crits[1].quantity = mock.secret()
+        check("  a value that came back secret is left out, not compared", pcall(Q.Refresh))
+        crits[1].quantity = 46
+        info.currentStage = 2
+        Q.Refresh()
+        check("  finished, it says so", Shown() == "Testdelve=Complete", Shown())
+        -- A keystone run.
+        info = { name = "Testdungeon", currentStage = 1, numStages = 1, scenarioID = 8 }
+        step = { title = "Testdungeon", numCriteria = 1 }
+        crits = { Crit(4, "Boss defeated", 0, 1) }
+        local gone = 600
+        _G.C_ChallengeMode = { GetActiveChallengeMapID = function() return 500 end,
+            GetMapUIInfo = function() return "Testdungeon", 500, 1800 end,
+            GetActiveKeystoneInfo = function() return 10, {}, true end, GetDeathCount = function() return 2, 10 end }
+        _G.GetWorldElapsedTimers = function() return 1 end
+        _G.GetWorldElapsedTime = function() return 1, gone, 1 end
+        Q.Refresh()
+        check("a keystone run: its level, the time left, deaths, goals",
+              Shown() == "Testdungeon=+10; Time Left=20:00; Deaths=2; Boss defeated=", Shown())
+        gone = 630
+        mock.advance(ns, 1.5, 6)
+        check("  the time counts down by itself", Shown():find("Time Left=19:30", 1, true) ~= nil, Shown())
+        gone = 1860
+        mock.advance(ns, 1.5, 6)
+        check("  and says when it is over", Shown():find("Time's Up=1:00", 1, true) ~= nil, Shown())
+        for n in pairs(keep) do _G[n] = keep[n] end
+        for _, n in ipairs({ "C_ScenarioInfo", "C_Scenario", "C_UIWidgetManager", "C_ChallengeMode", "GetWorldElapsedTimers",
+                             "GetWorldElapsedTime" }) do _G[n] = keep[n] end
+        _G.Enum.UIWidgetVisualizationType, _G.Enum.WorldElapsedTimerTypes, mock.quests = wasE, wasT, wasQ
+        mock.advance(ns, 1.5, 6)
+        Q.Refresh()
+        check("  outside, nothing of it is left", Shown() == "" and Q.ScenarioHeight() == 0 and not Q.frame.under:IsShown())
+        Q.Close()
+        ns.Scenario.seen = nil
+    end
 
     -- The list: compact, one line a quest, details called up.
     check("a quest's status: one counted objective reads as a count", (function()

@@ -25,7 +25,7 @@ Switches.LIST = {
     -- listens, and Blizzard's popups are back. Closing the list is not that.
     { key = "toasts", label = "Notifications", mine = "Loot, mail, quests and gains as cards, kept in a list.",
       closed = "Cards still appear. Click to open the list." },
-    { key = "quests", yields = { "!KalielsTracker", "ElvUI" }, label = "Quests", mine = "Your quests by kind in a list, and progress as cards.",
+    { key = "quests", yields = { "!KalielsTracker", "ElvUI" }, label = "Quests", mine = "Quests, delves and dungeons in a list, progress as cards.",
       frames = { "Tracker" } },
     { key = "chat", yields = { "Prat-3.0", "Chattynator", "ElvUI" }, label = "Chat", mine = "MyUI's chat panel in place of Blizzard's.",
       frames = { "Chat", "ChatDock", "ChatButtons", "ChatSocial" }, reload = true },

@@ -29,6 +29,7 @@ Summon.lua
 Center.lua
 Panel.lua
 Sources.lua
+Scenario.lua
 Quests.lua
 Chat.lua
 Talk.lua

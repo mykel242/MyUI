@@ -435,7 +435,7 @@ function Summon.PaintScroll(c)
         line.thumb:SetColorTexture(Palette.Get("textPrimary"))
         s.line = line
     end
-    local top = Summon.Top(f.__chips ~= nil)
+    local top = Summon.Top(f.__chips ~= nil) + (c.above and c.above() or 0)
     local room = f:GetHeight() - top - (f.__footer and U(Summon.FOOTER_H + 4) or 0) - U(4)
     if room <= 0 then return false end
     -- Chat's newest is at the bottom: no scroll there is the end of it.
@@ -1212,7 +1212,7 @@ function Summon.Attach(spec)
                 rowH = spec.rowH, want = spec.want, prefer = spec.prefer, min = spec.min,
                 -- Folded (Summon.FrameOf), and the panel that never goes.
                 title = spec.title or spec.key, summary = spec.summary, names = spec.names, peek = spec.peek, home = spec.home, folded = false,
-                scrolled = spec.scrolled,
+                scrolled = spec.scrolled, above = spec.above,      -- what stands over its list
                 chrome = spec.chrome, expanded = spec.expanded, resized = spec.resized,
                 -- Its alpha is the reveal engine's, under this name.
                 entry = spec.entry }
