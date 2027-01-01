@@ -131,23 +131,16 @@ local function CloseButton(parent)
     return x
 end
 
---- Fold the panel to its header (a dash) or back (a cross).
-local function FoldButton(parent, plus)
+--- Fold the panel to its header: a dash.
+local function FoldButton(parent)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(U(14), U(14))
-    b.strokes = {}
-    for i = 1, plus and 2 or 1 do
-        local t = b:CreateTexture(nil, "OVERLAY")
-        t:SetColorTexture(Palette.Get("textDim"))
-        t:SetPoint("CENTER")
-        if i == 1 then t:SetSize(U(10), Scale.Hairline() * 2) else t:SetSize(Scale.Hairline() * 2, U(10)) end
-        b.strokes[i] = t
-    end
-    local function Paint(name)
-        return function(self) for _, t in ipairs(self.strokes) do t:SetColorTexture(Palette.Get(name)) end end
-    end
-    b:SetScript("OnEnter", Paint("textPrimary"))
-    b:SetScript("OnLeave", Paint("textDim"))
+    local t = b:CreateTexture(nil, "OVERLAY")
+    t:SetColorTexture(Palette.Get("textDim"))
+    t:SetPoint("CENTER")
+    t:SetSize(U(10), Scale.Hairline() * 2)
+    b:SetScript("OnEnter", function() t:SetColorTexture(Palette.Get("textPrimary")) end)
+    b:SetScript("OnLeave", function() t:SetColorTexture(Palette.Get("textDim")) end)
     return b
 end
 
@@ -849,6 +842,13 @@ function Summon.FrameOf(c)
     return c.folded and c.bar or c.frame
 end
 
+-- 2027-01-01 (Mykel): "the alignment in the XS views could be better". Three
+-- columns, the same on every bar: the title, what it says, and the buttons,
+-- which are there while the pointer is ("pinned" always: it is a state). The
+-- whole bar is the button that opens it.
+Summon.BAR_SAYS    = 88       -- where what it says starts
+Summon.BAR_BUTTONS = 76       -- what the buttons take at the right
+
 local function BuildBar(c)
     local bar = CreateFrame("Button", nil, UIParent)
     Summon.Depth(bar)
@@ -856,26 +856,34 @@ local function BuildBar(c)
     Summon.Surface(bar)
     bar.title = ns.Frames.Text(bar, 10, "textDim", "LEFT")
     bar.title:SetPoint("LEFT", bar, "LEFT", U(Summon.PAD), 0)
+    bar.says = ns.Frames.Text(bar, 10, "textPrimary", "LEFT")
+    bar.says:SetPoint("LEFT", bar, "LEFT", U(Summon.BAR_SAYS), 0)
+    bar.says:SetWidth(U(Summon.WIDTH - Summon.BAR_SAYS - Summon.BAR_BUTTONS))
+    bar.says:SetWordWrap(false)
     bar.close = CloseButton(bar)
-    bar.close:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -U(Summon.PAD - 2), -U(6))
-    bar.unfold = FoldButton(bar, true)
-    if c.home then
-        bar.close:Hide()      -- home stays
-        bar.unfold:SetPoint("CENTER", bar.close, "CENTER")
-    else
-        bar.unfold:SetPoint("RIGHT", bar.close, "LEFT", -U(6), 0)
-    end
+    bar.close:SetPoint("RIGHT", bar, "RIGHT", -U(Summon.PAD - 2), 0)
     bar.pin = PinButton(bar)
-    bar.pin:SetPoint("RIGHT", bar.unfold, "LEFT", -U(6), 0)
-    bar.says = ns.Frames.Text(bar, 10, "textPrimary", "RIGHT")
-    bar.says:SetPoint("RIGHT", bar.pin, "LEFT", -U(6), 0)
+    bar.pin:SetPoint("RIGHT", bar.close, "LEFT", -U(6), 0)
+    function bar.Buttons(over)
+        if over and not c.home then bar.close:Show() else bar.close:Hide() end
+        if over or c:IsPinned() then bar.pin:Show() else bar.pin:Hide() end
+    end
+    local function Enter() bar.Buttons(true) end
+    -- Onto one of its own buttons is not off the bar.
+    local function Leave() if not bar:IsMouseOver() then bar.Buttons(false) end end
+    bar:SetScript("OnEnter", Enter)
+    bar:SetScript("OnLeave", Leave)
+    bar:SetScript("OnHide", function() bar.Buttons(false) end)
+    bar.close:HookScript("OnLeave", Leave)
+    bar.pin:HookScript("OnLeave", Leave)
+    ns.Frames.HoverEdge(bar, 0)
     bar:SetScript("OnClick", function() c:Unfold() end)
-    bar.unfold:SetScript("OnClick", function() c:Unfold() end)
     bar.pin:SetScript("OnClick", function() c:SetPinned(not c:IsPinned()) end)
     bar.close:SetScript("OnClick", function()
         c:SetPinned(false)
         c:Close("button")
     end)
+    bar.Buttons(false)
     bar:Hide()
     c.bar = bar
     Summon.Resize(c)
@@ -885,11 +893,13 @@ end
 --- Write a folded panel's bar. Safe to call for any panel, at any time.
 function Summon.PaintBar(c)
     if not (c and c.open and c.folded and c.bar) then return false end
-    local says, wants
-    if c.summary then says, wants = c.summary() end
+    -- What it says, and its colour: amber for something to do, dim for
+    -- nothing new.
+    local says, hue
+    if c.summary then says, hue = c.summary() end
     c.bar.title:SetText(c.title)
     c.bar.says:SetText(says or "")
-    c.bar.says:SetTextColor(Palette.Get(wants and "notifAmber" or "textPrimary"))
+    c.bar.says:SetTextColor(Palette.Get(hue or "textPrimary"))
     return true
 end
 
@@ -1101,6 +1111,7 @@ function Summon.Attach(spec)
             p.text:SetText(on and "pinned" or "pin")
             p.text:SetTextColor(Palette.Get(on and "notifAmber" or "textDim"))
         end
+        if self.bar then self.bar.Buttons(self.bar:IsMouseOver()) end
     end
 
     --- keep: it comes back by itself, folded if it was. Asked for, a panel

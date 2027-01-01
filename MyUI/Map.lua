@@ -268,7 +268,7 @@ function Map.Build()
     panel:Hide()
     Map.panel = panel
     Map.summon = S.Attach({
-        key = "map", title = "Map", frame = panel, header = header, dock = "right", order = 0,
+        key = "map", title = "Map", summary = function() return Map.Summary() end, frame = panel, header = header, dock = "right", order = 0,
         show = function() return Map.Show() end,
         hide = function() Map.Hide() end,
         -- A minimap that changed size has no ground until it is redrawn.
@@ -276,6 +276,15 @@ function Map.Build()
     })
     S.Mouse(panel, false)
     return panel
+end
+
+--- What its bar says, folded: where you are, and mail, whose mark is on the
+-- minimap and goes with it.
+function Map.Summary()
+    local zone = Map.Where()
+    if type(zone) ~= "string" or ns.Compat.IsSecret(zone) then zone = "" end
+    if API("HasNewMail") == true then return zone ~= "" and ("mail, " .. zone) or "mail", "notifAmber" end
+    return zone
 end
 
 function Map.Paint()
@@ -429,7 +438,10 @@ function Map.Enable(show)
     -- places have no ground to draw; there this changes nothing.
     local driver = CreateFrame("Frame", "MyUIMapDriver", UIParent)
     for _, e in ipairs(Map.AREA_EVENTS) do driver:RegisterEvent(e) end
-    driver:SetScript("OnEvent", Map.NewArea)
+    driver:SetScript("OnEvent", function(_, event)
+        if event ~= "UPDATE_PENDING_MAIL" then Map.NewArea() end
+        ns.Summon.PaintBar(Map.summon)
+    end)
     Map.driver = driver
 end
 
@@ -437,10 +449,11 @@ end
 function Map.Disable()
     Map.enabled = false
     if Map.driver then Map.driver:UnregisterAllEvents() end
-    if Map.open then Map.summon:Close("asked") end
+    if Map.summon then Map.summon:Close("asked") end
 end
 
-Map.AREA_EVENTS = { "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }
+Map.AREA_EVENTS = { "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD",
+                    "UPDATE_PENDING_MAIL" }
 
 --- Redraw the open map for a new area. Several events come at once: one pass.
 function Map.NewArea()

@@ -5191,6 +5191,36 @@ do
         check("  it comes back folded after a reload", kept and c.open and c.folded and c.bar:IsShown())
         C.Toggle()
         check("  its key opens the whole of it", c.open and not c.folded and C.IsOpen() and not c.bar:IsShown())
+        -- "the alignment in the XS views could be better - the info shown in
+        -- these views should be reviewed for usefulness".
+        c:Fold()
+        ns.Log.db.seen = ns.Log.Now() + 1
+        Sm.PaintBar(c)
+        check("nothing new: its bar names the latest, dim", c.bar.says:GetText() == "One", c.bar.says:GetText())
+        check("  its buttons come with the pointer", not c.bar.close:IsShown() and not c.bar.pin:IsShown() and (function()
+            c.bar.scripts.OnEnter(c.bar)
+            local there = c.bar.close:IsShown() and c.bar.pin:IsShown()
+            c.bar.__over = true
+            c.bar.scripts.OnLeave(c.bar)
+            there = there and c.bar.close:IsShown()
+            c.bar.__over = false
+            c.bar.close.scripts.OnLeave(c.bar.close)
+            return there and not c.bar.close:IsShown() and not c.bar.pin:IsShown()
+        end)())
+        c:SetPinned(true)
+        check("  but a pin stays in sight", c.bar.pin:IsShown() and not c.bar.close:IsShown())
+        c:SetPinned(false)
+        ns.Social.Open()
+        Sm.all.social:Fold()
+        local function X(b) return select(4, b.says:GetPoint(1)), select(4, b.pin:GetPoint(1)) end
+        local x1, p1 = X(c.bar)
+        local x2, p2 = X(Sm.all.social.bar)
+        check("  the same columns on every bar", x1 == x2 and p1 == p2 and x1 == Scale.U(Sm.BAR_SAYS))
+        ns.Switches.Set("social", false)
+        check("a folded panel's feature turned off takes its bar away", not Sm.all.social.open and not Sm.all.social.bar:IsShown())
+        ns.Switches.Set("social", true)
+        Sm.all.social:SetPinned(false)
+        Sm.all.social:Close("asked")
         c:Close("asked")
         NoHome()
         ns.db.wasOpen = nil
@@ -5208,6 +5238,29 @@ do
             M.summon:Close("asked")
         end
         _G.Minimap = wasM
+        do
+            local wasMail, wasZone = _G.HasNewMail, _G.GetMinimapZoneText
+            _G.GetMinimapZoneText = function() return "Testville" end
+            _G.HasNewMail = function() return false end
+            local plain = M.Summary()
+            _G.HasNewMail = function() return true end
+            local mail, hue = M.Summary()
+            check("the map's bar says where you are, and that there is mail", plain == "Testville"
+                  and mail == "mail, Testville" and hue == "notifAmber", mail)
+            _G.HasNewMail, _G.GetMinimapZoneText = wasMail, wasZone
+            local wasQ, wasW, wasT = mock.quests, mock.watched, mock.superTracked
+            mock.quests = { { id = 901, title = "Dig", objectives = { { text = "", numFulfilled = 1, numRequired = 4 } } },
+                            { id = 902, title = "Haul", objectives = {} } }
+            mock.watched, mock.superTracked = { 901, 902 }, 0
+            local some = ns.Quests.Summary()
+            mock.superTracked = 901
+            local way = ns.Quests.Summary()
+            mock.quests[2].complete = true
+            local ready = ns.Quests.Summary()
+            check("the quests' bar: what is ready, else the one you follow, else how many",
+                  some == "2 tracked" and way == "1/4 Dig" and ready == "ready: Haul", some .. " | " .. way .. " | " .. ready)
+            mock.quests, mock.watched, mock.superTracked = wasQ, wasW, wasT
+        end
         -- Home, through a fight.
         Home()
         local home = Sm.all.features

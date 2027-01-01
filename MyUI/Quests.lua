@@ -677,13 +677,29 @@ end
 
 --- What its bar says, folded: what is done, or how many there are.
 function Quests.Summary()
-    local n, ready = 0, 0
+    local n, ready, first, way = 0, 0, nil, nil
+    local tracked = API("C_SuperTrack.GetSuperTrackedQuestID")
     for _, item in ipairs(Quests.Items()) do
         n = n + 1
-        if item.offer or (item.kind ~= "achievement" and Quests.Read(item.id).complete) then ready = ready + 1 end
+        if item.kind ~= "achievement" then
+            local q = Quests.Read(item.id)
+            if item.offer or q.complete then
+                ready = ready + 1
+                first = first or q.title
+            elseif item.id == tracked then
+                way = q
+            end
+        end
     end
-    if ready > 0 then return ("%d ready"):format(ready), true end
-    return tostring(n)
+    if ready == 1 then return "ready: " .. first, "notifAmber" end
+    if ready > 1 then return ("%d ready"):format(ready), "notifAmber" end
+    -- The one the arrow points at, and how far along it is.
+    if way then
+        local _, status = Quests.Progress(way)
+        return (status ~= "" and (status .. " ") or "") .. way.title
+    end
+    if n == 0 then return "no quests", "textDim" end
+    return ("%d tracked"):format(n), "textDim"
 end
 
 --- The details, called up: the whole title, every objective (done ones in

@@ -271,7 +271,10 @@ function Dev.Build()
 
     Dev.panel = panel
     Dev.summon = S.Attach({
-        key = "dev", title = "Debug log", frame = panel, header = header, dock = "left", order = 5,
+        key = "dev", title = "Debug log", summary = function()
+            if Dev.unseen > 0 then return ("%d new error%s"):format(Dev.unseen, Dev.unseen == 1 and "" or "s"), "danger" end
+            return "no new errors", "textDim"
+        end, frame = panel, header = header, dock = "left", order = 5,
         refresh = function() Dev.Refresh() end,
         rowH = function() return U(S.ROW_H) end,
         -- The pointer line is a row of chrome.

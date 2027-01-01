@@ -295,7 +295,13 @@ function Center.Summary()
     for _, e in ipairs(db.entries or {}) do
         if (tonumber(e.at) or 0) > seen then n = n + 1 end
     end
-    if n > 0 then return ("%d new"):format(n) end
+    -- The latest by name, as its row has it.
+    local last = Center.Rows(1)[1]
+    local name = last and last.name
+    if name == nil then return "nothing yet", "textDim" end
+    if ns.Compat.IsSecret(name) or type(name) ~= "string" then name = nil end
+    if n == 0 then return name or "nothing new", "textDim" end
+    return ("%d new"):format(n) .. (name and (": " .. name) or "")
 end
 
 --- Something was noted: the list, or its bar.

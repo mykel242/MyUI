@@ -119,7 +119,7 @@ function Social.CameOnline(name, sound)
         Social.gathering = true
         C_Timer.After(Social.GATHER, Social.Flush)
     end
-    if Social.open then Social.Refresh() else ns.Summon.PaintBar(Social.summon) end
+    Social.Changed()
 end
 
 local onlinePattern
@@ -200,7 +200,14 @@ function Social.Build()
     Social.panel, Social.rows = panel, rows
     Social.summon = ns.Summon.Attach({
         key = "social", title = "Online", summary = function()
-            return tostring((select(2, Social.Lines())))
+            -- Friends first: they are who you look for. A friend in the
+            -- guild counts as both.
+            local _, all, n = Social.Lines()
+            if all == 0 then return "nobody", "textDim" end
+            local says = {}
+            if n.friends > 0 then says[1] = ("%d friend%s"):format(n.friends, n.friends == 1 and "" or "s") end
+            if n.guild > 0 then says[#says + 1] = ("%d guild"):format(n.guild) end
+            return table.concat(says, ", ")
         end, frame = panel, header = header, dock = "right", order = 2,
         refresh = function() Social.Refresh() end,
         rowH = function() return U(Social.ROW) end,
@@ -338,12 +345,17 @@ end
 -- Events
 -- ---------------------------------------------------------------------------
 
+--- Someone came or went: the list, or its bar.
+function Social.Changed()
+    if Social.open then Social.Refresh() else ns.Summon.PaintBar(Social.summon) end
+end
+
 Social.EVENTS = {
     CHAT_MSG_SYSTEM = function(text) Social.OnSystem(text) end,
     -- Battle.net friends are announced by the notifications (Sources.lua).
-    GUILD_ROSTER_UPDATE = function() if Social.open then Social.Refresh() end end,
-    FRIENDLIST_UPDATE = function() if Social.open then Social.Refresh() end end,
-    BN_FRIEND_INFO_CHANGED = function() if Social.open then Social.Refresh() end end,
+    GUILD_ROSTER_UPDATE = function() Social.Changed() end,
+    FRIENDLIST_UPDATE = function() Social.Changed() end,
+    BN_FRIEND_INFO_CHANGED = function() Social.Changed() end,
 }
 
 function Social.OnLogin()
@@ -371,7 +383,7 @@ end
 function Social.Disable()
     if Social.driver then Social.driver:UnregisterAllEvents() end
     Social.pending, Social.sound = {}, nil
-    if Social.open then Social.summon:Close("asked") end
+    if Social.summon then Social.summon:Close("asked") end      -- folded too
 end
 
 function _G.MyUI_Social() Social.Toggle() end

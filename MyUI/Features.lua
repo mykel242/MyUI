@@ -153,9 +153,8 @@ end
 --- What its bar says, folded.
 function Features.Summary()
     local n = Features.WaitingCount()
-    if n > 0 then return ("%d to reload"):format(n), true end
-    for _, s in ipairs(ns.Switches.LIST) do if Features.Closed(s.key) then n = n + 1 end end
-    if n > 0 then return ("%d closed"):format(n) end
+    if n > 0 then return ("%d to reload"):format(n), "notifAmber" end
+    return "turn things on and off", "textDim"
 end
 
 function Features.Build()

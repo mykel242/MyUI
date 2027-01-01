@@ -850,8 +850,10 @@ it used to leave 1.5 s after the pointer did, or 10 s after opening). Combat put
 away and brings it back 2 s after the fight, fading in over 0.8 s. Pinned (amber "pinned"), it stays through combat too. What was open
 comes back after `/reload`, pinned or not.
 **Folded** (2027-01-01, Mykel: "collapsable versions of these panels"): the dash in a header, or a click on its title
-side, leaves the header alone in the panel's place, with one thing worth knowing at its right -- how many quests are
-ready, what is new, who is on. A click opens it again. A folded panel comes back folded; its key opens the whole of it.
+side, leaves a bar in the panel's place, in three columns, the same on every bar: its name; one thing worth knowing; and
+pin and × while the pointer is on it ("pinned" stays). Map: the zone, and mail. Quests: what is ready (amber), else the
+quest the arrow follows, else how many. Notifications: how many are new and the latest, else the latest, dim. Online:
+friends, guild. Chat: how many are new. MyUI: changes waiting for a reload (amber). A click anywhere opens it again. A folded panel comes back folded; its key opens the whole of it.
 **Home** ("features is really MyUI home and should never be fully offscreen"): the features panel, titled MyUI, folds
 where the others close (×, Escape, its key, an unpinned panel in a fight) and sits above the lists in its column, so it
 stays put. Someone new starts with it open, everyone else with it folded.

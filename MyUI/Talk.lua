@@ -202,6 +202,7 @@ function Talk.Build()
             local n = 0
             for _, g in ipairs(Talk.GROUPS) do n = n + (Talk.unread[g] or 0) end
             if n > 0 then return ("%d new"):format(n) end
+            return "nothing new", "textDim"
         end, frame = panel, header = header, dock = "left", order = 4,
         refresh = function() Talk.Refresh() end,
         rowH = function() return U(Talk.ROW) end,
