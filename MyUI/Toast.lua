@@ -418,14 +418,18 @@ function Toast.Activate(item)
         end
         return nil
     end
+    -- Someone came on: who's online, with MyUI's chat or without. It opens
+    -- the panel and never closes it (Mykel, 2027-01-01).
+    if item.kind == "violet" and not item.sub and not ns.Compat.IsSecret(item.name) and type(item.name) == "string"
+       and item.name:find("^Online:") and ns.Social and ns.Social.Open() then
+        return "online"
+    end
     -- Round 005: with MyUI's chat panel, a people toast opens it -- at the
     -- whispers for a whisper -- and a whisper's box is already addressed.
     if item.kind == "violet" and ns.Talk and ns.Talk.Active() then
         if item.sub then
             ns.Talk.Open("whisper")
             ns.Chat.Open(("/w %s "):format(item.sub))
-        elseif item.name and item.name:find("^Online:") and ns.Social then
-            ns.Social.Toggle()
         else
             ns.Talk.Open()
         end

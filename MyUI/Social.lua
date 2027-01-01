@@ -320,11 +320,15 @@ function Social.Whisper(who)
     return "whisper"
 end
 
-function Social.Toggle()
+function Social.Open()
     if ns.Switches and not ns.Switches.On("social") then return false end
     Social.Build()
-    if Social.open then Social.summon:Close("asked") return false end
     return Social.summon:Open()
+end
+
+function Social.Toggle()
+    if Social.open then Social.summon:Close("asked") return false end
+    return Social.Open()
 end
 
 -- ---------------------------------------------------------------------------

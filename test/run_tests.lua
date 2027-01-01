@@ -5052,7 +5052,12 @@ do
     check("  left-click acts: a login opens who's online, a quest the quest list", (function()
         if not ns.Center.panel then return true end
         local a = ns.Center.Act({ kind = "violet", name = "Online: Aria" })
-        if ns.Social.open then ns.Social.Toggle() end
+        -- Mykel, 2027-01-01: a login's notification never closes the panel.
+        local up = ns.Social.open
+        ns.Center.Act({ kind = "violet", name = "Online: Bren" })
+        ns.Toast.Activate({ kind = "violet", name = "Online: Cato" })
+        if not (up and ns.Social.open) then return false, "closed by a click" end
+        ns.Social.Toggle()
         local b = ns.Center.Act({ kind = "amber", name = "Accepted: Boar Trouble" })
         ns.Quests.Close()
         return a == "online" and b == "quests"

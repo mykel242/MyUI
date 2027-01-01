@@ -365,8 +365,7 @@ function Center.Act(row)
             if ns.Talk and ns.Talk.Active() then ns.Talk.Open("whisper") end
             ns.Chat.Open(("/w %s "):format(row.sub))
             return "reply"
-        elseif name:find("^Online:") and ns.Social and ns.Social.panel then
-            ns.Social.Toggle()
+        elseif name:find("^Online:") and ns.Social and ns.Social.Open() then
             return "online"
         elseif ns.Talk and ns.Talk.Active() then
             ns.Talk.Open()

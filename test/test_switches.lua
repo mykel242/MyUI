@@ -195,6 +195,14 @@ if case == "new" or case == "old" then
             check(p[1] .. " off closes its panel, on brings it up pinned", gone and Sm.all[p[2]].open
                   and Sm.all[p[2]]:IsPinned())
         end
+        check("a login's card opens who's online with MyUI's chat off, and again leaves it open", (function()
+            Sm.all.social:Close("asked")
+            local item = { kind = "violet", name = "Online: Testfriend" }
+            local a = ns.Toast.Activate(item)
+            local up = Sm.all.social.open
+            local b = ns.Toast.Activate(item)
+            return not S.On("chat") and a == "online" and up and b == "online" and Sm.all.social.open
+        end)())
         -- Mykel: a reload with every panel closed left an empty screen.
         do
             local F = ns.Features
