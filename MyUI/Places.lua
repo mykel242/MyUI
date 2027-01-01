@@ -31,17 +31,17 @@ Places.PARTS = {
       places = { { key = "bar", label = "beside the bar", side = "middle" }, LEFT } },
     { key = "debuffs", label = "Debuffs", layout = true,
       places = { { key = "bar", label = "beside the bar", side = "middle" }, RIGHT } },
-    { key = "timers", label = "Buff bars", layout = true,
+    { key = "timers", label = "Buff Bars", layout = true,
       places = { { key = "cooldowns", label = "above the cooldowns", side = "middle" }, LEFT, RIGHT } },
-    { key = "group", label = "Group frames",
+    { key = "group", label = "Group Frames",
       places = { { key = "target", label = "beside you", side = "middle" }, LEFT, RIGHT } },
-    { key = "zone", label = "Zone button", layout = true,
+    { key = "zone", label = "Zone Button", layout = true,
       places = { { key = "bar", label = "on the bar row", side = "middle" }, RIGHT } },
     { key = "tooltip", label = "Tooltip", layout = true, places = { RIGHT, LEFT } },
 }
-for _, p in ipairs({ { "map", "Map", "right" }, { "quests", "Quests", "right" }, { "social", "Who's online", "right" },
+for _, p in ipairs({ { "map", "Map", "right" }, { "quests", "Quests", "right" }, { "social", "Who's Online", "right" },
                      { "history", "Notifications", "left" }, { "chat", "Chat", "left" },
-                     { "dev", "Debug log", "left" }, { "features", "MyUI home", "left" } }) do
+                     { "dev", "Debug Log", "left" }, { "features", "MyUI Home", "left" } }) do
     local l = { key = "left", label = "left column", side = "left" }
     local r = { key = "right", label = "right column", side = "right" }
     Places.PARTS[#Places.PARTS + 1] = { key = p[1], label = p[2], panel = true,

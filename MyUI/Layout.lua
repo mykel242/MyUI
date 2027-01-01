@@ -295,10 +295,10 @@ end
 Layout.PREVIEW = {
     { key = "Essential",    label = "Cooldowns",     w = 3 * 61, h = 55 },
     { key = "Utility",      label = "Utility",       w = 5 * 36, h = 30 },
-    { key = "BuffIcon",     label = "Chosen buffs",  w = 4 * 38, h = 32 },
+    { key = "BuffIcon",     label = "Chosen Buffs",  w = 4 * 38, h = 32 },
     { key = "StanceBar",    label = "Stances",       w = 3 * 36, h = 30 },
     { key = "Debuffs",      label = "Debuffs",       w = 4 * 49, h = 43 },
-    { key = "BuffBars",     label = "Buff bars",     w = 220,    h = 64 },
+    { key = "BuffBars",     label = "Buff Bars",     w = 220,    h = 64 },
     -- The zone button's centre lands ~27 right of and ~71 above its anchor
     -- (measured from the preview in game).
     { key = "ZoneAbility",  label = "Zone",          w = 50,     h = 50, dx = 27, dy = 71, centre = true },

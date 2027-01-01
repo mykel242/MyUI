@@ -150,12 +150,24 @@ function ns.Extras()
     return ns.db ~= nil and ns.db.extras == true
 end
 
+--- "world map" as a name: "World Map". Names and buttons are written so;
+-- sentences start with a capital and no more (Mykel, 2027-01-01: "like Capital
+-- not CAPITAL or capital").
+function ns.Title(s)
+    return (tostring(s):gsub("^%l", string.upper):gsub("%s%l", string.upper))
+end
+
+function ns.Sentence(s)
+    if s:find("^v%d") or s:find("^/") then return s end
+    return (s:gsub("^(|c%x%x%x%x%x%x%x%x)(%l)", function(c, l) return c .. l:upper() end):gsub("^%l", string.upper))
+end
+
 function ns.Print(...)
     local parts = {}
     for i = 1, select("#", ...) do
         parts[i] = tostring((select(i, ...)))
     end
-    local line = PREFIX .. table.concat(parts, " ")
+    local line = PREFIX .. ns.Sentence(table.concat(parts, " "))
     Capture(line)
     if ns.quiet then return end
     local frame = _G.DEFAULT_CHAT_FRAME

@@ -39,7 +39,7 @@ local function Build()
 
     local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     hint:SetPoint("TOPRIGHT", -12, -12)
-    hint:SetText("cmd-C to copy  |  escape to close")
+    hint:SetText("Cmd-C to copy  |  Escape to close")
 
     local close = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     close:SetSize(70, 22)

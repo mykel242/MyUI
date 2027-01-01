@@ -264,7 +264,7 @@ function Map.Build()
     panel.area = CreateFrame("Frame", nil, panel)
     panel.area:SetSize(Size(), Size())
     panel.area:SetPoint("TOP", panel, "TOP", 0, -S.Top(false))
-    S.Footer(panel, "world map", function() Map.WorldMap() end, nil)
+    S.Footer(panel, "World Map", function() Map.WorldMap() end, nil)
     panel:Hide()
     Map.panel = panel
     Map.summon = S.Attach({
@@ -296,7 +296,7 @@ end
 -- coordinates. Mail too, whose mark is on the minimap.
 function Map.BarName()
     local zone = Map.Where()
-    return (zone ~= "" and zone or "Map") .. (API("HasNewMail") == true and " \194\183 mail" or "")
+    return (zone ~= "" and zone or "Map") .. (API("HasNewMail") == true and " \194\183 Mail" or "")
 end
 
 function Map.Summary()
@@ -485,4 +485,4 @@ function _G.MyUI_Map()
     end
     Map.Toggle()
 end
-_G.BINDING_NAME_MYUI_MAP = "Show the map"
+_G.BINDING_NAME_MYUI_MAP = "Toggle Map"

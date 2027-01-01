@@ -164,7 +164,7 @@ function Dev.Under()
         if ok then foci = type(r) == "table" and r or { r } end
     end
     local top = foci and foci[1]
-    if type(top) ~= "table" or top == _G.WorldFrame then return "under the pointer: the world" end
+    if type(top) ~= "table" or top == _G.WorldFrame then return "Under the pointer: the world" end
     local byFrame = {}
     ns.Registry.Each(function(entry) byFrame[entry.frame] = entry end)
     local owner, cur, depth = nil, top, 0
@@ -232,8 +232,8 @@ function Dev.Build()
     local d = S.DOCK.left
     panel:SetPoint(d.point, UIParent, d.point, U(d.x), U(d.y))
 
-    local header = S.Chrome(panel, "Debug log")
-    local items = { { key = nil, label = "all" } }
+    local header = S.Chrome(panel, "Debug Log")
+    local items = { { key = nil, label = "All" } }
     for _, kind in ipairs(Dev.KINDS) do
         items[#items + 1] = { key = kind, hue = ns.Toast.HUES[Dev.HUE[kind]], label = kind }
     end
@@ -252,12 +252,12 @@ function Dev.Build()
     for i = 1, Dev.ROWS_ALL do panel.rows[i] = BuildRow(panel, i) end
 
     S.Footer(panel, {
-        { "copy", function() Dev.Copy() end },
-        { "clear", function() Dev.ClearShown() end },
+        { "Copy", function() Dev.Copy() end },
+        { "Clear", function() Dev.ClearShown() end },
         -- A click is a hardware event, so the reload that saves it is
         -- allowed. Both edges, like the key: down writes and takes the
         -- screenshot, up reloads (wired below).
-        { "report", function() end },
+        { "Report", function() end },
     }, nil, function() Dev.expanded = not Dev.expanded; Dev.Refresh() end)
     local report = panel.__footer.actions[3]
     report:RegisterForClicks("LeftButtonDown", "LeftButtonUp")
@@ -271,9 +271,9 @@ function Dev.Build()
 
     Dev.panel = panel
     Dev.summon = S.Attach({
-        key = "dev", title = "Debug log", summary = function()
+        key = "dev", title = "Debug Log", summary = function()
             if Dev.unseen > 0 then return ("%d new error%s"):format(Dev.unseen, Dev.unseen == 1 and "" or "s"), "danger" end
-            return "no new errors", "textDim"
+            return "No new errors", "textDim"
         end, frame = panel, header = header, dock = "left", order = 5,
         refresh = function() Dev.Refresh() end,
         rowH = function() return U(S.ROW_H) end,
@@ -318,7 +318,7 @@ function Dev.Refresh()
         counts.all = counts.all + 1
     end
     local chosen = S.PaintFilters(panel, counts, Dev.filter)
-    local title = "Debug log"
+    local title = "Debug Log"
     if chosen then title = title .. " \194\183 " .. chosen end
     if Dev.unseen > 0 then title = title .. (" \194\183 %d new error%s"):format(Dev.unseen, Dev.unseen == 1 and "" or "s") end
     panel.__header.title:SetText(title)
@@ -347,7 +347,7 @@ function Dev.Refresh()
     if shown == 0 then
         local row = panel.rows[1]
         row.dot:SetHue("textDim")
-        row.name:SetText(Dev.On() and "nothing yet" or "off -- /myui dev on")
+        row.name:SetText(Dev.On() and "Nothing yet" or "Off -- /myui dev on")
         row.name:SetTextColor(Palette.Get("textDim"))
         row.when:SetText("")
         row:Show()
@@ -379,7 +379,7 @@ function _G.MyUI_DevLog()
     local ok, err = Dev.Toggle()
     if ok == false and err then ns.Print(err) end
 end
-_G.BINDING_NAME_MYUI_DEVLOG = "Show the debug log"
+_G.BINDING_NAME_MYUI_DEVLOG = "Toggle Debug Log"
 
 -- ---------------------------------------------------------------------------
 -- What feeds it

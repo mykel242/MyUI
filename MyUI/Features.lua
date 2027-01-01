@@ -62,7 +62,7 @@ function Features.Flip(key, on)
 end
 
 -- Each feature that is a panel, by its panel's key.
-Features.PANELS = { quests = "quests", chat = "chat", social = "social", minimap = "map" }
+Features.PANELS = { toasts = "history", quests = "quests", chat = "chat", social = "social", minimap = "map" }
 
 --- On, but its panel is closed: nothing of it is on screen (Mykel,
 -- 2027-01-01: "things are hidden but show as ON"). Returns the panel.
@@ -78,14 +78,6 @@ function Features.Click(key)
     c:Present()
     Features.Refresh()
     return true
-end
-
---- Every switch at once.
-function Features.All(on)
-    for _, s in ipairs(ns.Switches.LIST) do ns.Switches.Set(s.key, on) end
-    if ns.Summon then ns.Summon.Layout() end
-    if ns.Dev then ns.Dev.Add("command", "features all " .. (on and "on" or "off")) end
-    Features.Refresh()
 end
 
 function Features.IsOpen()
@@ -121,9 +113,9 @@ local function BuildRow(parent, index)
         if self.switch and panel then
             local on = ns.Switches.On(self.switch.key)
             local stood = ns.Switches.Standing()[self.switch.key]
-            panel.note:SetText(Features.Closed(self.switch.key) and "on, its panel is closed: click to open it"
-                               or on and ("MyUI: " .. self.switch.mine)
-                               or (stood and (stood .. " does this; MyUI stands down") or "Blizzard's own"))
+            panel.note:SetText(Features.Closed(self.switch.key) and (self.switch.closed or "Its panel is closed. Click to open it.")
+                               or on and self.switch.mine
+                               or (stood and (stood .. " does this. MyUI stands down.") or "Blizzard's own."))
         end
     end)
     row:SetScript("OnLeave", function()
@@ -136,9 +128,9 @@ end
 
 --- A switch's state in a word.
 function Features.Word(s, on)
-    if s.tucks then return on and "hidden" or "shown" end
-    if Features.Closed(s.key) then return "closed" end
-    return on and "on" or "off"
+    if s.tucks then return on and "Hidden" or "Shown" end
+    if Features.Closed(s.key) then return "Closed" end
+    return on and "On" or "Off"
 end
 
 --- The note line when nothing is pointed at.
@@ -147,14 +139,14 @@ function Features.Hint()
     if n > 0 then
         return ("%d change%s wait%s for a reload"):format(n, n == 1 and "" or "s", n == 1 and "s" or "")
     end
-    return "on: MyUI's. off or shown: Blizzard's"
+    return "On: MyUI's. Off or Shown: Blizzard's."
 end
 
 --- What its bar says, folded.
 function Features.Summary()
     local n = Features.WaitingCount()
     if n > 0 then return ("%d to reload"):format(n), "notifAmber" end
-    return "turn things on and off", "textDim"
+    return "Turn things on and off", "textDim"
 end
 
 function Features.Build()
@@ -183,13 +175,8 @@ function Features.Build()
     panel.note:SetWordWrap(false)
 
     S.Footer(panel, {
-        { "all on", function() Features.All(true) end },
-        { "all off", function() Features.All(false) end },
         -- A click is a hardware event: ReloadUI is allowed from it.
-        { "reload", function() if _G.ReloadUI then _G.ReloadUI() end end },
-        -- The toasts that have gone by. Only its key and /myui center led
-        -- there (Mykel: "is there no longer a place for me to recall them").
-        { "toasts", function() _G.MyUI_Center() end },
+        { "Reload", function() if _G.ReloadUI then _G.ReloadUI() end end },
     })
 
     panel:Hide()
@@ -200,8 +187,7 @@ function Features.Build()
     Features.summon = S.Attach({
         key = "features", title = "MyUI", home = true, summary = Features.Summary, frame = panel, header = header, dock = "left", order = 6,
         refresh = function() Features.Refresh() end,
-        -- Every switch and the note, always: it moves column rather than
-        -- hide one.
+        -- Every switch and the note, always.
         rowH = function() return U(S.ROW_H) end,
         chrome = function() return S.Height(0, false, true) end,
         want = function() return #ns.Switches.LIST + 1 end,
@@ -230,7 +216,7 @@ function Features.Refresh()
         local stood = not on and ns.Switches.Standing()[s.key]
         if stood and ns.db and ns.db.switches and ns.db.switches[s.key] ~= nil then stood = nil end
         row.state:SetText(Features.Word(s, on) .. (stood and (" \194\183 " .. stood) or "")
-                          .. (waiting and " \194\183 reload" or ""))
+                          .. (waiting and " \194\183 Reload" or ""))
         row.state:SetTextColor(Palette.Get(waiting and "notifAmber"
                                or (on and not Features.Closed(s.key) and "textPrimary" or "textDim")))
         row:EnableMouse(open)
@@ -241,7 +227,7 @@ function Features.Refresh()
     if waiting > 0 then title = title .. (" \194\183 %d to reload"):format(waiting) end
     panel.__header.title:SetText(title)
     panel.note:SetText(Features.Hint())
-    local reload = panel.__footer.actions[3]
+    local reload = panel.__footer.actions[1]
     reload.text:SetTextColor(Palette.Get(waiting > 0 and "notifAmber" or "textDim"))
     S.Mouse(panel, open)
     panel:SetHeight(S.Height((#panel.rows + 1) * U(S.ROW_H), false, true))
@@ -266,7 +252,7 @@ end
 function _G.MyUI_Features()
     Features.Toggle()
 end
-_G.BINDING_NAME_MYUI_FEATURES = "Open MyUI's home (what is on and off)"
+_G.BINDING_NAME_MYUI_FEATURES = "Toggle MyUI Home"
 
 function Features.OnLogin()
     Features.Snapshot()

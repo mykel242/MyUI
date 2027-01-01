@@ -781,10 +781,17 @@ at once; bars, unitframes and group (protected frames) on `/reload`. `/myui over
 **The features panel** (2026-11-26, Mykel: "an in game panel (styled like the others) with on/off
 switches for each feature so i can just click through many combinations"). `Features.lua`, a
 summoned panel docked left (MyUI → Show MyUI's features, `/myui features`): one row per switch,
-its name and `on` / `off`; a click flips it. On with its panel closed says `closed`: a click opens it. Pointing at a row says what MyUI does there (or
-"Blizzard's own"). A switch that applies on `/reload` says `reload` in amber until then, the title
-counts them, and the footer has `all on`, `all off` and `reload` (a click is a hardware event).
+its name and `On` / `Off`; a click flips it. On with its panel closed says `Closed`: a click opens it.
+Notifications is a row like the others (2027-01-01, Mykel: "why is that panel handled differently"): it applies at
+once, Blizzard's popups coming back while it is off, and with its list closed the cards still appear. Pointing at a row says what MyUI does there (or
+"Blizzard's own"). A switch that applies on `/reload` says `Reload` in amber until then, the title
+counts them, and the footer has `Reload` (a click is a hardware event).
 Pinned, it comes back after the reload.
+
+**Names** (2027-01-01, Mykel: "like Capital not CAPITAL or capital"; "capitalize every noun"). A feature has one name:
+its row, panel, folded bar and key say the same. Names, buttons and states are Title Case, "and" aside
+(`Buffs and Debuffs`, `World Map`, `Closed`; `ns.Title`); anything that is a sentence starts with a capital
+(`ns.Sentence`, which every chat line goes through). A player reads "Notifications" for the whole and "card" for one.
 
 **Room for what is given back** (same day, Charon: "we will need to account for where the default
 blizz components expect space"). A Blizzard frame a switch gives back keeps its own place, and a
@@ -802,8 +809,8 @@ margin is Origin's x. Its panels share that height (`Summon.Share`): each says i
 many rows it has, its default size and the fewest it can show. In turn: every panel its least;
 every panel toward its default size; a panel opened with "+N more" all it has; then what is left,
 a row at a time, to whoever has more. "+N more" therefore only shows when the column is full. A
-panel whose least does not fit moves to the top of the other column if that one has room (the
-features panel's least is all its rows). The map is a fixed size. Only frames in the top half of the screen across the
+panel stays in its column whether it fits or not (2027-01-01, Mykel: moving to the other side is "no longer
+useful and adds complexity"); folding one makes room. The map is a fixed size. Only frames in the top half of the screen across the
 column's width. The bottom of the screen -- the bar, the unit frames, Blizzard's own given back --
 is not solved yet.
 Blizzard's talking head (an NPC's portrait and line) is never MyUI's, but it sat over PLAYER and the

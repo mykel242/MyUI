@@ -464,7 +464,7 @@ local function BuildSelfStack()
 
     group.health, group.resource, group.cast, group.xp = health, resource, cast, xp
     group.name, group.level = name, level
-    Frames.UnitLabel(group, health, "PLAYER", name)
+    Frames.UnitLabel(group, health, "Player", name)
     group.number, group.pill, group.tick20, group.tick40 = number, pill, tick20, tick40
     return group
 end
@@ -514,7 +514,7 @@ local function BuildTargetStrip()
 
     group.name, group.level, group.health, group.cast = name, level, health, cast
     group.number, group.pill = number, pill
-    Frames.UnitLabel(group, health, "TARGET", name)
+    Frames.UnitLabel(group, health, "Target", name)
     return group
 end
 

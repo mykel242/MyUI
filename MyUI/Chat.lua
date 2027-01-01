@@ -97,11 +97,11 @@ function Chat.Label()
     if kind == "WHISPER" or kind == "BN_WHISPER" then
         local target = type(box.GetTellTarget) == "function" and box:GetTellTarget()
         if target and target ~= "" then
-            return ("whisper %s"):format(tostring(target))
+            return ("Whisper %s"):format(tostring(target))
         end
-        return "whisper"
+        return "Whisper"
     end
-    return type(kind) == "string" and kind:lower() or "say"
+    return type(kind) == "string" and ns.Title(kind:lower():gsub("_", " ")) or "Say"
 end
 
 -- ---------------------------------------------------------------------------
@@ -380,7 +380,7 @@ function MyUI_Reply()
     Chat.Open("/r ")
 end
 
-_G.BINDING_NAME_MYUI_REPLY = "Reply to the last whisper"
+_G.BINDING_NAME_MYUI_REPLY = "Reply to Last Whisper"
 
 -- ---------------------------------------------------------------------------
 -- The furniture

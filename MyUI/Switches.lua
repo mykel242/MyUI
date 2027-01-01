@@ -17,40 +17,45 @@ local Switches = {}
 ns.Switches = Switches
 
 -- tucks: MyUI draws nothing of its own there, it only puts Blizzard's away.
--- The features panel says "hidden" and "shown" for those, not "on" and "off".
+-- The features panel says "Hidden" and "Shown" for those, not "On" and "Off".
 --
 -- In the order /myui override lists them. Your pet peeves first.
 Switches.LIST = {
-    -- The toasts themselves: off, nothing is announced and no source listens.
-    { key = "toasts", label = "Notifications", mine = "loot, mail, quests and gains as cards, and a history", reload = true },
-    { key = "quests", yields = { "!KalielsTracker", "ElvUI" }, label = "Quest tracker", mine = "progress as toasts; the list on a key, by kind",
+    -- The cards and the list of them: off, nothing is announced, no source
+    -- listens, and Blizzard's popups are back. Closing the list is not that.
+    { key = "toasts", label = "Notifications", mine = "Loot, mail, quests and gains as cards, kept in a list.",
+      closed = "Cards still appear. Click to open the list." },
+    { key = "quests", yields = { "!KalielsTracker", "ElvUI" }, label = "Quests", mine = "Your quests by kind in a list, and progress as cards.",
       frames = { "Tracker" } },
-    { key = "chat", yields = { "Prat-3.0", "Chattynator", "ElvUI" }, label = "Chat", mine = "MyUI's chat panel in place of Blizzard's",
+    { key = "chat", yields = { "Prat-3.0", "Chattynator", "ElvUI" }, label = "Chat", mine = "MyUI's chat panel in place of Blizzard's.",
       frames = { "Chat", "ChatDock", "ChatButtons", "ChatSocial" }, reload = true },
     -- 2026-11-26 (Mykel, Charon): "chat and social should be separated -
     -- chat is a bigger lift to get right but social is very useful already".
-    { key = "social", label = "Who's online", mine = "friends and guild; a toast as they come on" },
-    { key = "minimap", yields = { "SexyMap", "BasicMinimap", "ElvUI" }, label = "Minimap", mine = "the map in a panel you can close, pin and call on a key",
+    { key = "social", label = "Who's Online", mine = "Friends and guild, and a card as they come on." },
+    { key = "minimap", yields = { "SexyMap", "BasicMinimap", "ElvUI" }, label = "Map", mine = "The minimap in a panel you can fold, close and pin.",
       frames = { "Minimap", "MinimapMap" } },
-    { key = "bars", yields = { "Bartender4", "Dominos", "ElvUI" }, label = "Action bars", mine = "MyUI's bar: one row, pages on modifiers",
+    { key = "bars", yields = { "Bartender4", "Dominos", "ElvUI" }, label = "Action Bars", mine = "One row, with a page on each modifier key.",
       frames = { "MainBar", "StanceBar" }, reload = true },
-    { key = "unitframes", yields = { "ShadowedUnitFrames", "UnhaltedUnitFrames", "PitBull4", "MidnightSimpleUnitFrames", "ElvUI" }, label = "Player, target, focus frames", mine = "MyUI's strips instead",
+    { key = "unitframes", yields = { "ShadowedUnitFrames", "UnhaltedUnitFrames", "PitBull4", "MidnightSimpleUnitFrames", "ElvUI" }, label = "Player, Target and Focus", mine = "MyUI's strips in place of Blizzard's frames.",
       units = { "PlayerFrame", "TargetFrame", "FocusFrame", "PetFrame" }, reload = true },
-    { key = "group", yields = { "Cell", "Grid2", "VuhDo", "ElvUI" }, label = "Party and raid frames", mine = "MyUI's group frames",
+    { key = "group", yields = { "Cell", "Grid2", "VuhDo", "ElvUI" }, label = "Party and Raid", mine = "MyUI's group frames in place of Blizzard's.",
       units = { "PartyFrame", "CompactPartyFrame", "CompactRaidFrameContainer" },
       reload = true },
     -- From here on: Blizzard's own, put away or not.
-    { key = "buffs", yields = { "ElvUI" }, label = "Buffs and debuffs", tucks = true, mine = "hidden until you peek; debuffs beside the bar",
+    { key = "buffs", yields = { "ElvUI" }, label = "Buffs and Debuffs", tucks = true, mine = "Hidden until you peek. Debuffs beside the bar.",
       frames = { "Buffs", "Debuffs" } },
-    { key = "castbar", yields = { "Quartz", "ElvUI" }, label = "Cast bar", tucks = true, mine = "hidden except while casting",
+    { key = "castbar", yields = { "Quartz", "ElvUI" }, label = "Cast Bar", tucks = true, mine = "Hidden except while casting.",
       frames = { "CastBar" } },
-    { key = "cooldowns", label = "Cooldown Manager", tucks = true, mine = "hidden until a fight or an enemy target",
+    { key = "cooldowns", label = "Cooldown Manager", tucks = true, mine = "Hidden until a fight or an enemy target.",
       frames = { "WingCooldowns", "WingUtility", "WingBuffs" } },
-    { key = "menu", yields = { "Bagnon", "AdiBags", "Baganator", "ElvUI" }, label = "Menu and bags", tucks = true, mine = "hidden until you peek",
+    { key = "menu", yields = { "Bagnon", "AdiBags", "Baganator", "ElvUI" }, label = "Menu and Bags", tucks = true, mine = "Hidden until you peek.",
       frames = { "MicroMenu", "Bags" } },
-    { key = "meter", yields = { "Details", "Skada", "Recount" }, label = "Damage meter", tucks = true, mine = "hidden until you peek",
+    { key = "meter", yields = { "Details", "Skada", "Recount" }, label = "Damage Meter", tucks = true, mine = "Hidden until you peek.",
       frames = { "DamageMeter" } },
 }
+
+-- What a command may call them: the names on the panel.
+Switches.ALIAS = { notifications = "toasts", map = "minimap", online = "social" }
 
 Switches.BY_KEY = {}
 local byFrame, byUnit = {}, {}
@@ -137,7 +142,7 @@ function Switches.Announce()
             ns.db.stoodDown[key] = addon
             said[#said + 1] = key
             if ns.Toast and ns.Toast.Add then
-                pcall(ns.Toast.Add, "blue", ("%s is loaded: MyUI's %s is off"):format(addon, s.label:lower()),
+                pcall(ns.Toast.Add, "blue", ("%s is loaded: MyUI's %s is off"):format(addon, s.label),
                       1, nil, { label = "MyUI" })
             end
         end
@@ -192,6 +197,16 @@ function Switches.Set(key, on)
     if key == "minimap" and on and ns.Map then ns.Map.Enable(true) end
     if key == "social" and ns.Social then
         if on then ns.Social.Enable(true) else ns.Social.Disable() end
+    end
+    if key == "toasts" and ns.Sources then
+        if on then
+            ns.Sources.Enable()
+            ns.Center.Enable(true)
+        else
+            ns.Sources.Disable()
+            ns.Toast.Clear()
+            ns.Center.Disable()
+        end
     end
     if key == "quests" and ns.Quests then
         if on then ns.Quests.Enable(true) else ns.Quests.Disable() end

@@ -291,7 +291,7 @@ function Summon.Filters(frame, items, onPick)
         local c = CreateFrame("Button", nil, frame)
         c:SetSize(U(w), U(Summon.FILTER_H - 4))
         c:SetPoint("TOPLEFT", frame, "TOPLEFT", U(Summon.PAD + (i - 1) * w), -U(Summon.HEADER_H + 2))
-        c.key, c.label, c.hue = item.key, item.label, item.hue
+        c.key, c.label, c.hue = item.key, ns.Title(item.label), item.hue
         c.text = ns.Frames.Text(c, 10, "textPrimary", "LEFT")
         if item.hue then
             c.dot = Summon.Dot(c, item.hue)
@@ -317,7 +317,7 @@ function Summon.PaintFilters(frame, counts, chosen)
     local label
     for _, c in ipairs(frame.__chips or {}) do
         local n = counts[c.key or "all"] or 0
-        c.text:SetText(c.key and tostring(n) or ("all " .. n))
+        c.text:SetText(c.key and tostring(n) or ("All " .. n))
         local lit = chosen == c.key
         c.text:SetTextColor(Palette.Get(lit and "textPrimary" or "textDim"))
         c:SetAlpha((chosen == nil or lit) and 1 or 0.4)
@@ -447,9 +447,9 @@ function Summon.PaintMore(frame, hidden, expanded)
     local s = frame.__scroll
     local off = s and s.off or 0
     if s then s.expanded = expanded and true or false end
-    if hidden - off > 0 then m.text:SetText(("+%d more"):format(hidden - off)) m:Show()
-    elseif off > 0 then m.text:SetText("to the top") m:Show()
-    elseif expanded then m.text:SetText("fewer") m:Show()
+    if hidden - off > 0 then m.text:SetText(("+%d More"):format(hidden - off)) m:Show()
+    elseif off > 0 then m.text:SetText("To the Top") m:Show()
+    elseif expanded then m.text:SetText("Fewer") m:Show()
     else m.text:SetText("") m:Hide() end
     -- A footer with nothing in it is not drawn (round 005 play: an empty
     -- band under the quest list).
@@ -625,7 +625,7 @@ end
 function Summon.ColumnWidth(side)
     local k
     for _, c in pairs(Summon.all) do
-        if c.open and (c.column or c.dock) == side then k = math.max(k or 0, c.k) end
+        if c.open and c.dock == side then k = math.max(k or 0, c.k) end
     end
     return U(Summon.WIDTH) * (k or Summon.SIZES[Summon.SIZE_DEFAULT])
 end
@@ -767,8 +767,9 @@ end
 -- every panel its min; every panel up to its default; a panel opened with
 -- "+N more" all it has; then whatever is left, one row at a time to the
 -- panels that still have more. So "+N more" only ever shows when the
--- column is full. A panel whose min does not fit moves to the other
--- column, if there is room there.
+-- column is full. A panel stays in the column it was put in, whatever fits
+-- (Mykel, 2027-01-01: moving to the other side is "no longer useful and adds
+-- complexity"): folding one makes room.
 
 --- What is left free at the bottom now, in SPEC units. Read once a layout.
 function Summon.Reserve()
@@ -960,7 +961,7 @@ function Summon.ShowCard(c)
     card:SetHeight(#list * U(Summon.ROW_H) + U(8))
     card:ClearAllPoints()
     -- On the side away from the screen's edge.
-    if (c.column or c.dock) == "left" then
+    if c.dock == "left" then
         card:SetPoint("TOPLEFT", c.bar, "TOPRIGHT", U(8), 0)
     else
         card:SetPoint("TOPRIGHT", c.bar, "TOPLEFT", -U(8), 0)
@@ -1053,20 +1054,10 @@ function Summon.Share(col, span)
     return budget
 end
 
---- What a column's panels need at the least.
-local function Least(col)
-    local need = math.max(0, #col - 1) * U(Summon.DOCK_GAP)
-    for _, c in ipairs(col) do
-        local m = Measure(c)
-        need = need + m.chrome + m.min * m.rowH
-    end
-    return need
-end
-
 --- How tall a docked panel may be (kept for callers that ask): its share.
 function Summon.Room(c)
     if not (c and c.dock) then return math.huge end
-    return Summon.Span(c.column or c.dock)
+    return Summon.Span(c.dock)
 end
 
 --- How many rows a panel shows: its share once the column has been laid
@@ -1095,7 +1086,6 @@ function Summon.Layout()
     Summon.reserve = nil
     local columns = { left = {}, right = {} }
     for _, c in pairs(Summon.all) do
-        c.column = nil
         if c.dock and c.open and columns[c.dock] then
             local col = columns[c.dock]
             col[#col + 1] = c
@@ -1111,24 +1101,7 @@ function Summon.Layout()
     local function byOrder(a, b) return Order(a) < Order(b) end
     for _, col in pairs(columns) do table.sort(col, byOrder) end
     Summon.Nudge()
-    -- A panel whose least does not fit moves to the other column, last
-    -- first, while the other has room for it.
-    for _, side in ipairs({ "left", "right" }) do
-        local other = side == "left" and "right" or "left"
-        local col, span = columns[side], Summon.Span(side)
-        while #col > 1 and Least(col) > span do
-            local c = col[#col]
-            local there = columns[other]
-            there[#there + 1] = c
-            if Least(there) > Summon.Span(other) then
-                there[#there] = nil
-                break
-            end
-            col[#col] = nil
-        end
-    end
     for side, col in pairs(columns) do
-        for _, c in ipairs(col) do c.column = side end
         if Summon.Span(side) ~= math.huge then Summon.Share(col, Summon.Span(side)) end
     end
     local order = {}
@@ -1202,7 +1175,7 @@ function Summon.Attach(spec)
         if not pin then return end
         local on = self:IsPinned()
         for _, p in ipairs({ pin, self.bar and self.bar.pin }) do
-            p.text:SetText(on and "pinned" or "pin")
+            p.text:SetText(on and "Pinned" or "Pin")
             p.text:SetTextColor(Palette.Get(on and "notifAmber" or "textDim"))
         end
         if self.bar then self.bar.Buttons(self.bar:IsMouseOver()) end

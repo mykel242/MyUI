@@ -187,10 +187,10 @@ function Social.Build()
     -- Docked down the right, under the quest list (Summon.Layout).
     local d = ns.Summon.DOCK.right
     panel:SetPoint(d.point, UIParent, d.point, U(d.x), U(d.y))
-    local header = ns.Summon.Chrome(panel, "Online")
+    local header = ns.Summon.Chrome(panel, "Who's Online")
     -- Filters, as in the other panels: all, guild, friends.
     panel.chips = ns.Summon.Filters(panel, {
-        { key = nil, label = "all" },
+        { key = nil, label = "All" },
         { key = "guild", hue = Social.HUE.guild, label = "guild" },
         { key = "friends", hue = Social.HUE.friends, label = "friends" },
     }, function(g) if Social.filter == g then Social.Filter(nil) else Social.Filter(g) end end)
@@ -199,11 +199,11 @@ function Social.Build()
     panel:Hide()
     Social.panel, Social.rows = panel, rows
     Social.summon = ns.Summon.Attach({
-        key = "social", title = "Online", summary = function()
+        key = "social", title = "Who's Online", summary = function()
             -- Friends first: they are who you look for. A friend in the
             -- guild counts as both.
             local _, all, n = Social.Lines()
-            if all == 0 then return "nobody", "textDim" end
+            if all == 0 then return "Nobody", "textDim" end
             local says = {}
             if n.friends > 0 then says[1] = ("%d friend%s"):format(n.friends, n.friends == 1 and "" or "s") end
             if n.guild > 0 then says[#says + 1] = ("%d guild"):format(n.guild) end
@@ -284,7 +284,7 @@ function Social.Refresh()
     if not panel then return end
     local lines, n, counts = Social.Lines()
     local chosen = ns.Summon.PaintFilters(panel, counts, Social.filter)
-    panel.__header.title:SetText(chosen and ("Online \194\183 " .. chosen) or "Online")
+    panel.__header.title:SetText(chosen and ("Who's Online \194\183 " .. chosen) or "Who's Online")
     local cap = math.min(ns.Summon.Rows(Social.summon, Social.expanded and Social.ROWS_ALL or Social.ROWS),
                          Social.ROWS_ALL)
     local shown = math.min(#lines, cap)
@@ -305,7 +305,7 @@ function Social.Refresh()
         end
     end
     if #lines == 0 then
-        rows[1].name:SetText(n == 0 and "nobody online" or "nobody here")
+        rows[1].name:SetText(n == 0 and "Nobody online" or "Nobody here")
         rows[1].name:SetTextColor(Palette.Get("textDim"))
         rows[1].zone:SetText("")
         rows[1].dot:Hide()
@@ -387,4 +387,4 @@ function Social.Disable()
 end
 
 function _G.MyUI_Social() Social.Toggle() end
-_G.BINDING_NAME_MYUI_SOCIAL = "Show who's online"
+_G.BINDING_NAME_MYUI_SOCIAL = "Toggle Who's Online"

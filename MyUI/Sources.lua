@@ -567,8 +567,32 @@ function Sources.QuietBlizzard()
     Sources.QuietFriends()
     local f = _G.AlertFrame
     if type(f) ~= "table" or type(f.UnregisterEvent) ~= "function" then return 0 end
+    Sources.quieted = true
     for _, event in ipairs(Sources.QUIETED) do f:UnregisterEvent(event) end
     return #Sources.QUIETED
+end
+
+--- Notifications off: Blizzard's popups say these again. AlertFrame listens to
+-- all of them always; the friend popup only where its two settings ask for it.
+function Sources.UnquietBlizzard()
+    if not Sources.quieted then return end
+    Sources.quieted = nil
+    local f = _G.AlertFrame
+    for _, event in ipairs(Sources.QUIETED) do f:RegisterEvent(event) end
+end
+
+function Sources.UnquietFriends()
+    if not Sources.friendsQuiet then return end
+    Sources.friendsQuiet = nil
+    if Sources.FriendPopup() then _G.BNToastFrame:RegisterEvent(Sources.FRIEND_ONLINE) end
+end
+
+--- Do Blizzard's settings ask for the friend popup?
+function Sources.FriendPopup()
+    for _, cvar in ipairs({ "showToastWindow", "showToastOnline" }) do
+        if API("C_CVar.GetCVar", cvar) == "0" then return false end
+    end
+    return true
 end
 
 --- The Battle.net popup stops saying "online"; its requests, invitations and
@@ -578,11 +602,12 @@ end
 function Sources.QuietFriends()
     local f = _G.BNToastFrame
     if type(f) ~= "table" or type(f.UnregisterEvent) ~= "function" then return end
+    Sources.friendsQuiet = true
     f:UnregisterEvent(Sources.FRIEND_ONLINE)
     if not Sources.friendsHooked and type(_G.hooksecurefunc) == "function" then
         Sources.friendsHooked = true
         hooksecurefunc(f, "RegisterEvent", function(self, event)
-            if event == Sources.FRIEND_ONLINE then self:UnregisterEvent(event) end
+            if Sources.friendsQuiet and event == Sources.FRIEND_ONLINE then self:UnregisterEvent(event) end
         end)
     end
 end
@@ -593,11 +618,7 @@ end
 -- unless they have Who's online on, which asks for it.
 function Sources.OnFriendOnline(id, companion)
     if companion or not (ns.Social and ns.Social.CameOnline) then return end
-    if not (ns.Switches and ns.Switches.On("social")) then
-        for _, cvar in ipairs({ "showToastWindow", "showToastOnline" }) do
-            if API("C_CVar.GetCVar", cvar) == "0" then return end
-        end
-    end
+    if not (ns.Switches and ns.Switches.On("social")) and not Sources.FriendPopup() then return end
     local a = API("C_BattleNet.GetAccountInfoByID", id)
     if type(a) == "table" then 
         -- With the popup's own sound (Mykel, 2027-01-01). Only these: nothing
@@ -744,7 +765,13 @@ end
 
 function Sources.OnLogin()
     if ns.Switches and not ns.Switches.On("toasts") then return end
-    local driver = CreateFrame("Frame", "MyUISourcesDriver", UIParent)
+    Sources.Enable()
+end
+
+--- Listen, and take over from Blizzard's popups: at login, and again whenever
+-- the switch is turned on.
+function Sources.Enable()
+    local driver = Sources.driver or CreateFrame("Frame", "MyUISourcesDriver", UIParent)
     Sources.driver = driver
 
     for event in pairs(Sources.EVENTS) do
@@ -779,4 +806,10 @@ function Sources.OnLogin()
     -- every global the client has, and login is where a few milliseconds do not
     -- matter. Mid-fight is not.
     Sources.FactionPatterns()
+end
+
+function Sources.Disable()
+    if Sources.driver then Sources.driver:UnregisterAllEvents() end
+    Sources.UnquietBlizzard()
+    Sources.UnquietFriends()
 end

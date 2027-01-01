@@ -194,5 +194,5 @@ function MyUI_What()
     Outline.Under()
 end
 
-_G.BINDING_NAME_MYUI_WHAT = "Name what is under the cursor"
+_G.BINDING_NAME_MYUI_WHAT = "Name What Is Under the Cursor"
 

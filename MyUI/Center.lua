@@ -55,6 +55,8 @@ Center.HUE_OF = {
     gains     = "green",
     attention = "orange",
 }
+-- On the panel: what is in them now (logins are violet too).
+Center.SHOWN = { whispers = "people", attention = "alerts" }
 Center.LABEL_OF = {}
 for label, hue in pairs(Center.HUE_OF) do Center.LABEL_OF[hue] = label end
 
@@ -193,10 +195,10 @@ function Center.Build()
     panel:SetPoint(d.point, UIParent, d.point, U(d.x), U(d.y))
 
     local header = S.Chrome(panel, "Notifications")
-    local items = { { key = nil, label = "all" } }
+    local items = { { key = nil, label = "All" } }
     for _, name in ipairs(Center.HUES) do
         local hue = Center.HUE_OF[name]
-        items[#items + 1] = { key = hue, hue = ns.Toast.HUES[hue], label = name }
+        items[#items + 1] = { key = hue, hue = ns.Toast.HUES[hue], label = Center.SHOWN[name] or name }
     end
     panel.chips = S.Filters(panel, items, function(hue)
         -- Picking the lit one again clears it (spelled out: `a and nil or
@@ -213,7 +215,7 @@ function Center.Build()
     -- Round 005 play: "the notification items need a way to be rolled up
     -- and cleared". Clear empties what the filter shows (all of it, or one
     -- hue); runs of the same thing are rolled into one row.
-    S.Footer(panel, "clear", function() Center.ClearShown() end,
+    S.Footer(panel, "Clear", function() Center.ClearShown() end,
              function() Center.expanded = not Center.expanded; Center.Refresh() end)
 
     panel:Hide()
@@ -297,18 +299,17 @@ function Center.Summary()
     end
     -- The latest by name, as its row has it, with its kind's mark.
     local last = Center.Rows(1)[1]
-    if not last then return "nothing yet", "textDim" end
+    if not last then return "Nothing yet", "textDim" end
     return tostring(last.name or ""), n == 0 and "textDim" or nil, ns.Toast.HUES[last.kind], n > 0 and n or nil
 end
 
 --- What a notification is, in a word.
-Center.WORD = { blue = "loot", amber = "quest", green = "gain", orange = "alert", violet = "people" }
 function Center.WordOf(row)
     if row.kind == "violet" then
-        if row.sub then return "whisper" end
-        if tostring(row.name or ""):find("^Online:") then return "online" end
+        if row.sub then return "Whisper" end
+        if tostring(row.name or ""):find("^Online:") then return "Online" end
     end
-    return Center.WORD[row.kind] or ""
+    return ns.Toast.LABELS[row.kind] or ""
 end
 
 --- The latest few, for the card beside its bar: what is new, or with nothing
@@ -372,7 +373,7 @@ function Center.Refresh()
     if shown == 0 then
         local row = panel.rows[1]
         row.dot:SetHue("textDim")
-        row.name:SetText("nothing yet")
+        row.name:SetText("Nothing yet")
         row.count:SetText("")
         row.age:SetText("")
         row:Show()
@@ -461,10 +462,16 @@ end
 -- Open and close
 -- ---------------------------------------------------------------------------
 
+Center.OFF = "notifications are off. Turn them on in MyUI home."
+function Center.On()
+    return not ns.Switches or ns.Switches.On("toasts")
+end
+
 function Center.Open(hue)
     if not ns.Extras() then
-        return false, "the history window is an extra -- /myui extras on, then /reload"
+        return false, "notifications are an extra -- /myui extras on, then /reload"
     end
+    if not Center.On() then return false, Center.OFF end
     local p = Center.Build()
     if not p then
         return false
@@ -494,18 +501,29 @@ end
 
 function MyUI_Center()
     if not ns.Extras() then
-        ns.Print("the history window is an extra -- /myui extras on, then /reload")
+        ns.Print("notifications are an extra -- /myui extras on, then /reload")
         return
     end
+    if not Center.On() then ns.Print(Center.OFF) return end
     Center.Toggle()
 end
 
-_G.BINDING_NAME_MYUI_CENTER = "Open the notification centre"
+_G.BINDING_NAME_MYUI_CENTER = "Toggle Notifications"
 
 function Center.OnLogin()
+    if ns.Extras() and Center.On() then Center.Enable() end
+end
+
+--- With the switch: the list, brought up when it was just turned on. Off, it
+-- goes, folded too.
+function Center.Enable(show)
     if not ns.Extras() then return end
     if ns.Log and ns.Log.db and not ns.Log.db.seen then ns.Log.db.seen = ns.Log.Now() end
     Center.Build()
+    if show then Center.summon:Present() end
 end
 
+function Center.Disable()
+    if Center.summon then Center.summon:Close("asked") end
+end
 ns.Center = Center

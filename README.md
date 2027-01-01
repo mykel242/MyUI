@@ -37,20 +37,21 @@ same job is loaded (Bartender4, Details, ElvUI and so on).
 
 | Switch | MyUI's version |
 |---|---|
-| Quest tracker | progress as toasts; the list on a key, by kind |
+| Notifications | loot, mail, quests and gains as cards, kept in a list |
+| Quests | progress as cards; the list on a key, by kind |
 | Chat | MyUI's chat panel in place of Blizzard's |
-| Who's online | friends and guild online, on a key; a toast as they come on |
-| Minimap | out of the corner; the map on a key |
-| Buffs and debuffs | buffs on peek; debuffs beside the bar |
-| Cast bar | shown only while casting |
+| Who's Online | friends and guild online, on a key; a card as they come on |
+| Map | out of the corner; the map on a key |
+| Buffs and Debuffs | buffs on peek; debuffs beside the bar |
+| Cast Bar | shown only while casting |
 | Cooldown Manager | beside the bar, with it |
-| Menu and bags | on peek |
-| Damage meter | on peek |
-| Action bars | one row; pages on modifiers |
-| Player, target, focus | MyUI's strips |
-| Party and raid frames | MyUI's group frames, per role |
+| Menu and Bags | on peek |
+| Damage Meter | on peek |
+| Action Bars | one row; pages on modifiers |
+| Player, Target and Focus | MyUI's strips |
+| Party and Raid | MyUI's group frames, per role |
 
-Keys for peek, the panels (notifications, quests, chat, who's online, map, features), reply
+Keys for peek, the panels (Notifications, Quests, Chat, Who's Online, Map, MyUI Home), reply
 to a whisper, name what's under the cursor and the debug report are under
 **Key Bindings → MyUI**.
 

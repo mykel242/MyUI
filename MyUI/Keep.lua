@@ -180,11 +180,11 @@ local function Build()
     end
     local f = S.Footer(prompt, {
         -- A click is a hardware event: ReloadUI is allowed from it.
-        { "switch (reloads)", function()
+        { "Switch (Reloads)", function()
             local ok, err = Keep.Restore(true)
             if not ok then ns.Print("|cffadb1b8layout: " .. tostring(err) .. "|r") end
         end },
-        { "keep this one", function() Keep.Decline() end },
+        { "Keep This One", function() Keep.Decline() end },
     })
     f.actions[1]:SetWidth(U(130))
     f.actions[2]:ClearAllPoints()

@@ -5,7 +5,7 @@
 --   * TOASTS. Progress arrives as it happens -- "Boars slain: 4/10", then
 --     "<quest> -- ready to turn in" -- in amber, the quest hue, and goes away
 --     on its own. Accepting and turning in a quest toast too.
---   * THE LIST, on demand. A key (MyUI -> Show the quest list), /myui
+--   * THE LIST, on demand. A key (MyUI -> Toggle Quests), /myui
 --     quests, or peek: one compact line per quest with its status and a
 --     hairline progress bar; hover one for its objectives. Left-click points
 --     the waypoint arrow at it (that quest also shows what is left of it);
@@ -143,7 +143,7 @@ end
 -- ---------------------------------------------------------------------------
 
 Quests.KINDS = { "quest", "world", "event", "achievement" }
-Quests.KIND_LABEL = { quest = "quests", world = "world", event = "events", achievement = "achievements" }
+Quests.KIND_LABEL = { quest = "quests", world = "world quests", event = "events", achievement = "achievements" }
 
 --- A quest's kind: a world quest, an event (a bonus objective or other
 -- area task -- here while you are), or an ordinary quest.
@@ -342,7 +342,7 @@ end
 
 --- How far along a quest is, 0..1, and its count for when it is pinned.
 function Quests.Progress(q)
-    if q.complete then return 1, "ready" end
+    if q.complete then return 1, "Ready" end
     local have, need, n = 0, 0, 0
     for _, o in ipairs(q.objectives) do
         local want = o.bar and 100 or math.max(o.need, 1)
@@ -446,7 +446,7 @@ local function Build()
     frame:SetPoint(a.point, UIParent, a.point, U(a.x), U(a.y))
     local header = ns.Summon.Chrome(frame, "Quests")
     -- The filters, on the shared grid: all, then each kind's square and count.
-    local items = { { key = nil, label = "all" } }
+    local items = { { key = nil, label = "All" } }
     for _, k in ipairs(Quests.KINDS) do
         items[#items + 1] = { key = k, hue = Quests.HUE[k], label = Quests.KIND_LABEL[k] }
     end
@@ -508,7 +508,7 @@ function Quests.Lines()
                        questID = item.kind ~= "achievement" and id or nil,
                        achievementID = item.kind == "achievement" and id or nil }
         line.offer = item.offer
-        if item.offer then line.status = "accept" elseif q.click then line.status = "finish" end
+        if item.offer then line.status = "Accept" elseif q.click then line.status = "Finish" end
         if item.offer or q.click then
             line.colour = "notifAmber"
             ready[#ready + 1] = line
@@ -601,7 +601,7 @@ local function Paint(r, l)
     local act = l.offer or (l.q and l.q.click)
     if l.pinned or act or (l.q and l.q.complete) then
         r.text:SetPoint("TOPRIGHT", r.status, "TOPLEFT", -U(8), 0)
-        r.status:SetText(l.q.complete and not act and "ready" or l.status)
+        r.status:SetText(l.q.complete and not act and "Ready" or l.status)
         r.status:SetTextColor(Palette.Get(act and "notifAmber" or l.q.complete and "notifGreen" or "textDim"))
         r.status:Show()
     else
@@ -659,7 +659,7 @@ function Quests.Refresh()
     if #lines == 0 then
         used = 1
         local r = RowAt(1)
-        Paint(r, { text = Quests.filter and ("no " .. Quests.KIND_LABEL[Quests.filter]) or "no quests",
+        Paint(r, { text = Quests.filter and ("No " .. Quests.KIND_LABEL[Quests.filter]) or "No quests",
                    colour = "textDim" })
         r.trough:Hide()
         r.fill:Hide()
@@ -702,14 +702,14 @@ function Quests.Summary()
             end
         end
     end
-    if ready == 1 then return "ready: " .. first, "notifAmber", Quests.HUE[kind] end
+    if ready == 1 then return "Ready: " .. first, "notifAmber", Quests.HUE[kind] end
     if ready > 1 then return ("%d ready"):format(ready), "notifAmber" end
     -- The one the arrow points at, and how far along it is.
     if way then
         local _, status = Quests.Progress(way)
         return (status ~= "" and (status .. " ") or "") .. way.title, nil, Quests.HUE[wayKind]
     end
-    if n == 0 then return "no quests", "textDim" end
+    if n == 0 then return "No quests", "textDim" end
     return ("%d tracked"):format(n), "textDim"
 end
 
@@ -733,9 +733,9 @@ function Quests.ShowCard(row)
     for _, o in ipairs(l.q.objectives) do
         Line(Quests.ObjectiveText(o, l.q.title), o.done and "notifGreen" or "textDim")
     end
-    if l.offer then Line("a new quest: click to read it", "notifAmber")
-    elseif l.q.click then Line("done: click to finish it", "notifAmber")
-    elseif l.q.complete then Line("ready to turn in", "notifGreen") end
+    if l.offer then Line("A new quest. Click to read it.", "notifAmber")
+    elseif l.q.click then Line("Done. Click to finish it.", "notifAmber")
+    elseif l.q.complete then Line("Ready to turn in.", "notifGreen") end
     for i = n + 1, Quests.CARD_LINES do card.lines[i]:Hide() end
     local th = (title.GetStringHeight and title:GetStringHeight()) or U(Quests.DETAIL)
     if type(th) ~= "number" or th <= 0 then th = U(Quests.DETAIL) end
@@ -905,4 +905,4 @@ function _G.MyUI_Quests()
     end
     Quests.Toggle()
 end
-_G.BINDING_NAME_MYUI_QUESTS = "Show the quest list"
+_G.BINDING_NAME_MYUI_QUESTS = "Toggle Quests"

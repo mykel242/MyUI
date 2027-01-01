@@ -227,23 +227,23 @@ local COMMANDS = {
     { "help",         "this list" },
     { "override",     "MyUI's replacements, one switch each: list | <name> on|off (off = Blizzard's)" },
     { "features",     "MyUI's home, open or folded: every feature, a click to flip it (/myui home too)" },
-    { "quests",       "the quest list (the tracker's replacement): toggles; bind MyUI -> Show the quest list" },
+    { "quests",       "the quest list (the tracker's replacement): toggles; bind MyUI -> Toggle Quests" },
     { "copy",         "the last output in a selectable window" },
     { "show",         "force every frame to alpha 1, or release back to resting" },
     { "test",         "the acceptance checklist; test report | reset | <phase>" },
     { "outline",      "diagnostic boxes around every frame, above everything" },
     { "claims",       "who is claiming each frame, and every recent transition" },
     { "panels",       "the summoned panels: open, pinned, column, rows, where" },
-    { "notify",       "send a toast: <hue> [name] [count] | demo | clear | dismiss" },
-    { "sources",      "what feeds the toasts: thresholds, readings, latches" },
-    { "loot",         "which loot gets a toast: white | green (and white materials; default) | blue -- white and up is always in the history" },
+    { "notify",       "send a card: <hue> [name] [count] | demo | clear | dismiss" },
+    { "sources",      "what feeds notifications: thresholds, readings, latches" },
+    { "loot",         "which loot gets a card: white | green (and white materials; default) | blue -- white and up is always in the list" },
     { "log",          "the notification record: <hue> to filter | clear" },
     { "chat",         "the chat panel: toggles | probe | on | off (our edit box) | hide | show" },
     { "social",       "who's online: guild and friends; click a name to whisper" },
-    { "center",       "the notification centre: <hue> to open filtered | close" },
-    { "what",         "name whatever is under the cursor; bind MyUI -> Name what" },
+    { "center",       "notifications: <hue> to open filtered | close" },
+    { "what",         "name whatever is under the cursor; bind MyUI -> Name What Is Under the Cursor" },
     { "stow",         "take Blizzard furniture off the screen: raid | show raid" },
-    { "extras",       "the non-MVP features: on | off (history, other toasts, our chat box, panel)" },
+    { "extras",       "the non-MVP features: on | off (the notifications list, other cards, our chat box, panel)" },
     { "panel",        "the dev panel: the toggles as switches (an extra)" },
     { "clear",        "clear the screen (SPEC 11): on | probe -- tests the player-frame filter" },
     { "restore",      "put back everything clearing took" },
@@ -259,7 +259,7 @@ local COMMANDS = {
     { "spacing",      "wing spacing: gap <n> (bar to wing) | padding <n> (between icons) | debuffs <n> (bar to debuffs)" },
     { "bars",         "arrange the action bars: every page on screen, held, until you run it again" },
     { "mods",         "for 10s, what the client sees of ALT / CTRL / SHIFT (mouse-mapped modifiers)" },
-    { "size",         "how big MyUI draws: <70-150> percent, then /reload | <map|quests|social|chat|features|history> <small|medium|large>" },
+    { "size",         "how big MyUI draws: <70-150> percent, then /reload | <map|quests|social|chat|features|notifications> <small|medium|large>" },
     { "pct",          "where the health % sits: above (over the bar) | pill (on it)" },
     { "text",         "legibility over bright scenery: shadow | outline | none" },
     { "contrast",     "the dim grey: lift is SPEC 7; normal is the value it replaced" },
@@ -268,16 +268,16 @@ local COMMANDS = {
     { "guard",        "strict | warn | reset -- how violations are reported" },
     { "conditionals", "probe which macro conditionals the client's parser knows" },
     { "version",      "build and schema" },
-    { "report",       "write a debug report to MyUIDB.report; bind MyUI -> Write a debug report, which also reloads" },
+    { "report",       "write a debug report to MyUIDB.report; bind MyUI -> Write Debug Report, which also reloads" },
     { "dev",          "the debug log: toggles | on | off | copy | clear" },
 }
 
 local function Help()
     ns.Print(("v%s -- phase %d"):format(ns.version, ns.phase))
     for _, c in ipairs(COMMANDS) do
-        ns.Raw(("  |cfff0f1f3/myui %-13s|r %s"):format(c[1], c[2]))
+        ns.Raw(("  |cfff0f1f3/myui %-13s|r %s"):format(c[1], ns.Sentence(c[2])))
     end
-    ns.Raw("  any unambiguous prefix works")
+    ns.Raw("  Any unambiguous prefix works")
 end
 
 -- ---------------------------------------------------------------------------
@@ -288,12 +288,13 @@ local HANDLERS = {
     help         = Help,
     features     = function()
         if ns.Features then ns.Features.Toggle() end
-        ns.Print(ns.Features and ns.Features.IsOpen() and "features: open" or "features: closed")
+        ns.Print(ns.Features and ns.Features.IsOpen() and "MyUI home: open" or "MyUI home: folded")
     end,
     home         = function() if ns.Features then ns.Features.Toggle() end end,
     override     = function(arg)
         local S = ns.Switches
         local key, state = (arg or ""):lower():match("^(%S*)%s*(%S*)$")
+        key = S.ALIAS[key] or key
         if key ~= "" and S.BY_KEY[key] and (state == "on" or state == "off") then
             local s, reload = S.Set(key, state == "on")
             ns.Print(("%s: %s%s"):format(s.label, state == "on" and "MyUI's" or "Blizzard's",
@@ -514,7 +515,7 @@ local HANDLERS = {
         -- A panel's own size: /myui size quests small.
         local P = ns.Summon
         local key, word = (arg or ""):lower():match("^(%a+)%s*(%S*)")
-        if key == "toasts" or key == "center" then key = "history" end
+        if key == "toasts" or key == "center" or key == "notifications" then key = "history" end
         if key and P.all[key] then
             if word ~= "" and not P.SIZE_WORDS[word] then
                 ns.Print("a panel is small, medium or large")
@@ -610,12 +611,12 @@ local HANDLERS = {
 
         if arg == "clear" then
             Toast.Clear()
-            ns.Print("toasts cleared (the log keeps everything)")
+            ns.Print("cards cleared (the list keeps everything)")
             return
         end
         if arg == "dismiss" then
             if Toast.Dismiss() then
-                ns.Print("toast dismissed")
+                ns.Print("card dismissed")
             else
                 ns.Print("nothing to dismiss")
             end
@@ -759,7 +760,7 @@ local HANDLERS = {
             return
         end
         if not ns.Extras() then
-            ns.Print("the history window is an extra -- /myui extras on, then /reload")
+            ns.Print("notifications are an extra -- /myui extras on, then /reload")
             return
         end
         arg = (arg or ""):lower():gsub("%s+$", "")
@@ -839,7 +840,7 @@ local HANDLERS = {
             ns.Print(("extras %s -- |cffffd159/reload|r to apply."):format(arg))
             return
         end
-        ns.Print(("extras: %s. MVP leaves them off: the history window, toast sources "
+        ns.Print(("extras: %s. MVP leaves them off: the notifications list, card sources "
                   .. "other than whispers, MyUI's chat box, the dev panel."):format(
                   ns.Extras() and "on" or "off"))
     end,
@@ -951,7 +952,7 @@ local HANDLERS = {
             return
         end
         local q = S.Setting("lootQuality")
-        ns.Print(("loot toasts: %s and better%s; the history keeps white and better"):format(
+        ns.Print(("loot cards: %s and better%s; the list keeps white and better"):format(
             S.LOOT_NAMES[q] or ("quality " .. tostring(q)), q == 2 and ", and white crafting materials" or ""))
     end,
     sources      = function()
@@ -960,7 +961,7 @@ local HANDLERS = {
             ns.Print("no sources module")
             return
         end
-        ns.Print("what feeds the toasts -- SPEC 6, five hues")
+        ns.Print("what feeds notifications -- SPEC 6, five hues")
         ns.Raw("  |cff8cc8ffblue|r   loot     |cffffd159amber|r  quests    "
                .. "|cffa6d98cgreen|r  currency, reputation")
         ns.Raw("  |cffd1b3ffviolet|r achievements        "
@@ -1010,7 +1011,7 @@ local HANDLERS = {
             if f and f.GetRect then l, b, w, h = f:GetRect() end
             ns.Raw(("  %-9s open %-5s pinned %-5s shown %-5s alpha %s col %s rows %s rect %s"):format(k,
                 tostring(c.open), tostring(c:IsPinned()), tostring(f and f:IsShown()),
-                tostring(f and f.GetEffectiveAlpha and f:GetEffectiveAlpha()), tostring(c.column or c.dock),
+                tostring(f and f.GetEffectiveAlpha and f:GetEffectiveAlpha()), tostring(c.dock),
                 tostring(c.alloc), l and ("%.0f,%.0f %.0fx%.0f"):format(l, b, w, h) or "none"))
         end
     end,
@@ -1098,7 +1099,7 @@ local HANDLERS = {
             ns.db.dev = arg == "on" or nil
             if arg == "on" then Dev.Build() elseif Dev.IsOpen() then Dev.Close() end
             ns.Print(("debug log %s"):format(arg))
-            if arg == "on" then ns.Raw("  bind MyUI -> Show the debug log, or /myui dev to open it") end
+            if arg == "on" then ns.Raw("  bind MyUI -> Toggle Debug Log, or /myui dev to open it") end
             return
         elseif arg == "copy" then
             Dev.Copy()
@@ -1176,7 +1177,7 @@ local function Environment()
     ns.Raw(("edit mode layout %s, group frames %s %s, role %s"):format(tostring(layout),
            tostring(ns.Clear and Call(ns.Clear.GroupMode)), tostring(ns.Clear and Call(ns.Clear.GroupLook)),
            tostring(ns.Clear and Call(ns.Clear.Role))))
-    ns.Raw(("extras %s -- off means no history window and toasts for whispers only")
+    ns.Raw(("extras %s -- off means no notifications list, and cards for whispers only")
            :format(ns.Extras() and "on" or "off"))
     ns.Raw(("debug log %s, map %s"):format(ns.Dev and ns.Dev.On() and "on" or "off",
            tostring(ns.Reveal and Call(ns.Reveal.MapMode))))
@@ -1309,7 +1310,7 @@ function MyUI_Report(keystate)
     Reload()
 end
 
-_G.BINDING_NAME_MYUI_REPORT = "Write a debug report (reloads)"
+_G.BINDING_NAME_MYUI_REPORT = "Write Debug Report (Reloads)"
 
 --- Resolve a prefix to exactly one command name, or nil plus the ambiguity.
 local function Resolve(word)

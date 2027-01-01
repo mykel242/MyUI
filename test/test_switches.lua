@@ -252,11 +252,50 @@ if case == "new" or case == "old" then
             c:Close("asked")
             local closed = Word()
             F.Click("social")
-            check("a feature whose panel is closed says closed, and a click opens it", up == "on" and closed == "closed"
-                  and c.open and S.On("social") and Word() == "on", tostring(up) .. " " .. tostring(closed))
+            check("a feature whose panel is closed says closed, and a click opens it", up == "On" and closed == "Closed"
+                  and c.open and S.On("social") and Word() == "On", tostring(up) .. " " .. tostring(closed))
             F.Click("social")
-            check("  the next click turns it off", not S.On("social") and not c.open and Word() == "off")
+            check("  the next click turns it off", not S.On("social") and not c.open and Word() == "Off")
             F.Click("social")
+        end
+        -- Notifications like the rest: "why is that panel handled differently".
+        do
+            local F, c, T = ns.Features, Sm.all.history, ns.Toast
+            local function Row()
+                for _, r in ipairs(F.panel.rows) do if r.switch.key == "toasts" then return r end end
+            end
+            c:Close("asked")
+            F.Refresh()
+            T.Clear()
+            local word = Row().state:GetText()
+            T.Add("blue", "Testthing")
+            check("notifications with the list closed say so, and cards still appear", word == "Closed" and T.IsSpeaking())
+            Row():Click()
+            check("  a click opens the list", c.open and S.On("toasts") and Row().state:GetText() == "On")
+            local back = {}
+            local wasRegister = _G.AlertFrame.RegisterEvent
+            _G.AlertFrame.RegisterEvent = function(_, e) back[#back + 1] = e end
+            Row():Click()
+            check("  the next turns them off at once: no list, no cards, nothing heard", not c.open and not S.On("toasts")
+                  and not T.IsSpeaking() and F.WaitingCount() == 0 and Absent("toasts"))
+            T.Add("blue", "Testthing")
+            check("  nothing is announced, and the key opens nothing", not T.IsSpeaking() and ns.Center.Open() == false and not c.open)
+            check("  Blizzard's popups are back", #back == 3 and bn.ears.BN_FRIEND_ACCOUNT_ONLINE == true, #back)
+            Row():Click()
+            _G.AlertFrame.RegisterEvent = wasRegister
+            check("  on again: listening, the list up and pinned, Blizzard's quiet", c.open and c:IsPinned()
+                  and not Absent("toasts") and bn.ears.BN_FRIEND_ACCOUNT_ONLINE == nil)
+            T.Add("blue", "Testthing")
+            check("  and cards appear", T.IsSpeaking())
+            T.Clear()
+            local was = _G.C_CVar
+            _G.C_CVar = { GetCVar = function(n) return n == "showToastOnline" and "0" or "1" end }
+            S.Set("toasts", false)
+            check("  a friend popup the player had off stays off", bn.ears.BN_FRIEND_ACCOUNT_ONLINE == nil)
+            S.Set("toasts", true)
+            _G.C_CVar = was
+            c:SetPinned(false)
+            c:Close("asked")
         end
         -- Mykel, 2027-01-01: on "just hid the default map".
         local M, mm = ns.Map, _G.Minimap

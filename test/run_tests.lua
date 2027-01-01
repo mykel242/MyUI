@@ -983,7 +983,7 @@ check("  and /myui modifier is no longer a command",
       (function()
           ns.ClearOutput()
           run("modifier")
-          return ns.GetOutput():find("unknown command", 1, true) ~= nil
+          return ns.GetOutput():find("Unknown command", 1, true) ~= nil
       end)())
 clearClaims()
 
@@ -1695,7 +1695,7 @@ end)())
 
 ns.ClearOutput()
 ns.Print("hello")
-check("output is captured", ns.GetOutput():find("hello", 1, true) ~= nil)
+check("output is captured", ns.GetOutput():find("Hello", 1, true) ~= nil)
 check("  with colour codes stripped", ns.GetOutput():find("|cff", 1, true) == nil)
 
 -- ---------------------------------------------------------------------------
@@ -1712,15 +1712,15 @@ local function output(input)
 end
 
 check("bare /myui prints help", output(""):find("audit", 1, true) ~= nil)
-check("prefix 'aud' resolves to audit", output("aud"):find("audit --", 1, true) ~= nil)
+check("prefix 'aud' resolves to audit", output("aud"):find("Audit --", 1, true) ~= nil)
 -- "r" is ambiguous since R3b added restore; "ru" is not.
 check("prefix 'ru' resolves to rules", output("ru"):find("Forwarding a secret", 1, true) ~= nil)
-check("unknown command is reported", output("zzz"):find("unknown command", 1, true) ~= nil)
+check("unknown command is reported", output("zzz"):find("Unknown command", 1, true) ~= nil)
 
 Guard.Reset()
 local audit = output("audit")
 check("audit does not claim empty while frames exist",
-      audit:find("no frames registered", 1, true) == nil)
+      audit:find("o frames registered", 1, true) == nil)
 check("audit lists registered frames", audit:find("SelfStack", 1, true) ~= nil)
 check("audit reports a clean guard", audit:find("clean", 1, true) ~= nil)
 check("audit prints the resting alpha column", audit:find("REST", 1, true) ~= nil)
@@ -1733,7 +1733,7 @@ check("audit surfaces a violation", audit:find("1 violation", 1, true) ~= nil)
 Guard.mode = "strict"
 Guard.Reset()
 
-check("guard mode is settable", output("guard warn"):find("guard mode: warn", 1, true) ~= nil)
+check("guard mode is settable", output("guard warn"):find("Guard mode: warn", 1, true) ~= nil)
 check("  and persisted", _G.MyUIDB.guard.mode == "warn")
 run("guard strict")
 
@@ -2124,7 +2124,7 @@ check("five sanctioned mechanisms", #Rules.mechanisms == 5, #Rules.mechanisms)
 check("  and the printed heading says so", (function()
     ns.ClearOutput()
     Rules.Print()
-    return ns.GetOutput():find("the five sanctioned mechanisms", 1, true) ~= nil
+    return ns.GetOutput():find("The five sanctioned mechanisms", 1, true) ~= nil
 end)())
 check("  and the fifth is narrowly licensed, in writing",
       Rules.licence ~= nil and Rules.licence:find("SelfStack", 1, true) ~= nil)
@@ -2259,7 +2259,7 @@ end)())
 check("  refuses a hue that does not exist", (function()
     ns.ClearOutput()
     run("log puce")
-    return ns.GetOutput():find("unknown hue", 1, true) ~= nil
+    return ns.GetOutput():find("Unknown hue", 1, true) ~= nil
 end)())
 check("  and clears on request", (function()
     run("log clear")
@@ -2419,7 +2419,7 @@ check("  labelled with what you are talking into", (function()
     Chat.box.scripts.OnEditFocusGained(Chat.box)
     local label = Chat.box.label:GetText()
     mock.chatType, mock.tellTarget = "SAY", nil
-    return label == "whisper Ashlin", label
+    return label == "Whisper Ashlin", label
 end)())
 
 -- It takes no mouse, like the rail. Nothing this addon draws eats a click.
@@ -2625,7 +2625,7 @@ check("  and says so plainly when nothing takes the mouse", (function()
     mock.mouseFoci = {}
     ns.ClearOutput()
     ns.Outline.Under()
-    return ns.GetOutput():find("nothing under the cursor", 1, true) ~= nil
+    return ns.GetOutput():find("Nothing under the cursor", 1, true) ~= nil
 end)())
 check("the binding names a global that exists", (function()
     local xml = assert(io.open("../MyUI/Bindings.xml")):read("*a")
@@ -2723,7 +2723,7 @@ end)())
 check("  refusing a group that does not exist", (function()
     ns.ClearOutput()
     run("stow banana")
-    return ns.GetOutput():find("no such group", 1, true) ~= nil
+    return ns.GetOutput():find("No such group", 1, true) ~= nil
 end)())
 
 -- ---------------------------------------------------------------------------
@@ -2922,7 +2922,7 @@ end)())
 check("  and refuses a hue that does not exist", (function()
     ns.ClearOutput()
     run("center puce")
-    return ns.GetOutput():find("unknown hue", 1, true) ~= nil
+    return ns.GetOutput():find("Unknown hue", 1, true) ~= nil
 end)())
 run("center close")
 
@@ -3833,7 +3833,7 @@ do
         return true
     end)())
     check("  MyUI's own keybind text, top-left, from the player's bindings",
-          b1.__myuiKey:GetText() == "1" and a1.__myuiKey:GetText() == "ALT-1"
+          b1.__myuiKey:GetText() == "1" and a1.__myuiKey:GetText() == "Alt-1"
           and b1.__myuiKey:GetPoint(1) == "TOPLEFT")
 
     check("the player's keys click MyUI's buttons: every key on every command", (function()
@@ -4130,8 +4130,8 @@ do
         ns.ClearOutput()
         run("actions")
         local out = ns.GetOutput()
-        return out:find("ALT -> MULTIACTIONBAR1 (slots 61-68)", 1, true) ~= nil
-           and out:find("ALT+CTRL -> MULTIACTIONBAR3 (slots 25-32)", 1, true) ~= nil
+        return out:find("Alt -> MULTIACTIONBAR1 (slots 61-68)", 1, true) ~= nil
+           and out:find("Alt+Ctrl -> MULTIACTIONBAR3 (slots 25-32)", 1, true) ~= nil
            and ns.db.actionsProbe ~= nil
     end)())
     check("/myui mods watches the modifier keys", (function()
@@ -4340,10 +4340,10 @@ do
           and tb:GetAttribute("*type2") == "togglemenu" and G.TARGET_DRIVER == "[@target,exists] show; hide")
     local fb = G.focusButton
     G.PlaceFocus()   -- the Actions section rebuilt the bar's header since login
-    check("the focus strip is labelled FOCUS, like the ALT and CTRL pages", fb.__label:GetText() == "FOCUS")
+    check("the focus strip is labelled Focus, like the Alt and Ctrl pages", fb.__label:GetText() == "Focus")
     check("  and you and your target the same way, inside the column so the wings stay clear (Charon play)",
-          stack.label and stack.label:GetText() == "PLAYER"
-          and Registry.Get("TargetStrip").frame.label:GetText() == "TARGET"
+          stack.label and stack.label:GetText() == "Player"
+          and Registry.Get("TargetStrip").frame.label:GetText() == "Target"
           and select(2, stack.label:GetPoint(1)) == stack.health
           and select(1, stack.label:GetPoint(1)) == "BOTTOMLEFT"
           and select(3, stack.label:GetPoint(1)) == "TOPLEFT" and select(4, stack.label:GetPoint(1)) == 0
@@ -4511,7 +4511,7 @@ do
     check("a stray bracket on a command word is forgiven", (function()
         ns.ClearOutput()
         run("profile]")
-        return ns.GetOutput():find("layout profile:", 1, true) ~= nil
+        return ns.GetOutput():find("Layout profile:", 1, true) ~= nil
     end)())
     run("layout")
     check("/myui layout boxes every placed part, even what is not up, and holds the HUD visible",
@@ -4628,7 +4628,7 @@ do
         local f, st = Q.Progress(Q.Read(102))
         local q = { complete = false, objectives = { { have = 18, need = 20 } } }
         local f2, st2 = Q.Progress(q)
-        return f == 1 and st == "ready" and st2 == "18/20" and math.abs(f2 - 0.9) < 1e-6
+        return f == 1 and st == "Ready" and st2 == "18/20" and math.abs(f2 - 0.9) < 1e-6
     end)())
     check("  several objectives read as a percentage of the whole", (function()
         local f, st = Q.Progress(Q.Read(101))
@@ -4672,7 +4672,7 @@ do
         Q.SetExpanded(false)
         for i = #mock.quests, 4, -1 do mock.quests[i] = nil end
         mock.watched = was
-        return #l == 8 and more == 3 and says == "+3 more" and #all == 11 and rest == 0 and fewer == "fewer",
+        return #l == 8 and more == 3 and says == "+3 More" and #all == 11 and rest == 0 and fewer == "Fewer",
                ("%d %d %s %d %s"):format(#l, more, tostring(says), #all, tostring(fewer))
     end)())
     check("only the pinned quest carries a count; the rest read to the edge", (function()
@@ -4719,7 +4719,7 @@ do
             for _, r in ipairs(Q.rows) do if r.questID == id and r:IsShown() then return r end end
         end
         local r = RowOf(190)
-        check("a quest finished by a click is listed, tracked or not, and says so", r and r.status:GetText() == "finish")
+        check("a quest finished by a click is listed, tracked or not, and says so", r and r.status:GetText() == "Finish")
         local wasC = _G.InCombatLockdown
         _G.InCombatLockdown = function() return true end
         check("  not in a fight", Q.Click(190, "LeftButton") == "combat" and mock.questDialog == nil)
@@ -4732,7 +4732,7 @@ do
         end)())
         _G.AddAutoQuestPopUp(191, "OFFER")
         r = RowOf(191)
-        check("a quest Blizzard's tracker offers is listed", r and r.status:GetText() == "accept")
+        check("a quest Blizzard's tracker offers is listed", r and r.status:GetText() == "Accept")
         r:Click("LeftButton")
         check("  a click opens it, and it is gone from the list", mock.questDialog == "offer 191" and RowOf(191) == nil)
         mock.quests[#mock.quests] = nil
@@ -4782,7 +4782,7 @@ do
         Q.summon.header.pin:Click()
         Sm.driver:Fire("PLAYER_REGEN_DISABLED")
         return Q.open and Q.summon:IsPinned() and ns.db.pinned.quests == true
-           and Q.summon.header.pin.text:GetText() == "pinned"
+           and Q.summon.header.pin.text:GetText() == "Pinned"
     end)())
     check("  and comes back open after a reload", (function()
         Q.summon.open = false
@@ -4840,11 +4840,11 @@ do
         Sm.Share({ c }, 100)          -- 20 of chrome, 10 a row
         return c.alloc == 8, c.alloc
     end)())
-    check("the features panel leads to the toasts that have gone by", (function()
+    check("MyUI home leads to the notifications that have gone by", (function()
         local was = ns.db.extras
         ns.db.extras = true
         ns.Center.Close()
-        ns.Features.panel.__footer.actions[4]:Click()
+        ns.Features.Click("toasts")
         local open = ns.Center.IsOpen()
         ns.Center.Close()
         ns.db.extras = was
@@ -4897,8 +4897,8 @@ do
     check("  and every chip carries its count", (function()
         local t = {}
         for _, c in ipairs(Q.frame.chips) do t[#t + 1] = c.text:GetText() end
-        return t[1] == "all 4" and t[2] == "1" and t[3] == "1" and t[4] == "1"
-           and t[5] == "1" and Q.frame.__header.title:GetText():find("world", 1, true) ~= nil,
+        return t[1] == "All 4" and t[2] == "1" and t[3] == "1" and t[4] == "1"
+           and t[5] == "1" and Q.frame.__header.title:GetText():find("World", 1, true) ~= nil,
            table.concat(t, ",")
     end)())
     Q.Filter("achievement")
@@ -5134,7 +5134,7 @@ do
         T.expanded = nil
         T.summon:Close("asked")
         _G.UIParent.__h = was
-        return fits and more:find("more", 1, true) ~= nil, top + T.panel:GetHeight()
+        return fits and more:find("More", 1, true) ~= nil, top + T.panel:GetHeight()
     end)())
     -- Mykel, 2027-01-01: "collapsable versions of these panels"; "(+ n more)
     -- that can't be seen without clearing things or moving things".
@@ -5157,7 +5157,7 @@ do
         local all = C.Rows()
         local first = Names()
         check("a list longer than its panel says how many more, and takes the wheel", #first < 30
-              and more.text:GetText() == ("+%d more"):format(30 - #first) and C.panel.__wheel == true, more.text:GetText())
+              and more.text:GetText() == ("+%d More"):format(30 - #first) and C.panel.__wheel == true, more.text:GetText())
         C.panel.scripts.OnMouseWheel(C.panel, -1)
         local after = Names()
         check("  the wheel moves down the list, as many rows as before", #after == #first and after[1] ~= first[1]
@@ -5168,7 +5168,7 @@ do
         local seen, clicks = {}, 0
         repeat
             for _, n in ipairs(Names()) do seen[n] = true end
-            local last = more.text:GetText() == "to the top"
+            local last = more.text:GetText() == "To the Top"
             more:Click()
             clicks = clicks + 1
         until last or clicks > 40
@@ -5193,8 +5193,8 @@ do
         c.bar.scripts.OnEnter(c.bar)
         local card = Sm.card
         check("  pointed at, a card lists what is new, each with its mark and what it is", card:IsShown()
-              and card.rows[1].text:GetText() == "Online: Aria" and card.rows[1].note:GetText():find("^online") ~= nil
-              and card.rows[2].text:GetText() == "One" and card.rows[2].note:GetText():find("^loot") ~= nil
+              and card.rows[1].text:GetText() == "Online: Aria" and card.rows[1].note:GetText():find("^Online") ~= nil
+              and card.rows[2].text:GetText() == "One" and card.rows[2].note:GetText():find("^Loot") ~= nil
               and not card.rows[3]:IsShown(), card.rows[1].note:GetText())
         c.bar.scripts.OnLeave(c.bar)
         check("  and goes with the pointer", not card:IsShown())
@@ -5276,7 +5276,7 @@ do
             _G.HasNewMail = function() return true end
             M.Where = function() return "Testville", "40.0, 90.0" end
             mock.advance(ns, M.TICK * 2, 4)
-            check("  kept current, and it tells of mail", bar.title:GetText() == "Testville \194\183 mail"
+            check("  kept current, and it tells of mail", bar.title:GetText() == "Testville \194\183 Mail"
                   and bar.says:GetText() == "40.0, 90.0", bar.title:GetText())
             bar:Click()
             check("  a click opens the map again", M.open == true)
@@ -5294,7 +5294,7 @@ do
             mock.quests[2].complete = true
             local ready = ns.Quests.Summary()
             check("the quests' bar: what is ready, else the one you follow, else how many",
-                  some == "2 tracked" and way == "1/4 Dig" and ready == "ready: Haul", some .. " | " .. way .. " | " .. ready)
+                  some == "2 tracked" and way == "1/4 Dig" and ready == "Ready: Haul", some .. " | " .. way .. " | " .. ready)
             mock.quests, mock.watched, mock.superTracked = wasQ, wasW, wasT
         end
         -- Home, through a fight.
@@ -5598,7 +5598,7 @@ do
     ns.Print("printed later")
     Trail.driver:Fire("PLAYER_LOGOUT")
     check("  and what it went on to print, saved at a reload",
-          list[#list].output:find("printed later", 1, true) ~= nil)
+          list[#list].output:find("Printed later", 1, true) ~= nil)
     run("version")
     ns.ClearOutput()
     ns.Print("someone else entirely, and at some length so it outgrows the entry it must not replace")
@@ -5736,7 +5736,7 @@ do
     check("/myui group lists all three roles", out:find("tank", 1, true) and out:find("healer", 1, true)
           and out:find("dps", 1, true) and out:find("always", 1, true))
     run("group nonsense")
-    check("  and refuses a word it does not know", ns.GetOutput():find("unknown", 1, true) ~= nil)
+    check("  and refuses a word it does not know", ns.GetOutput():lower():find("unknown", 1, true) ~= nil)
 
     _G.UnitGroupRolesAssigned = function() return "TANK" end
     G.events:Fire("PLAYER_ROLES_ASSIGNED")
@@ -5881,13 +5881,13 @@ do
     check("  one row per switch, every one on", #F.panel.rows == #S.LIST and (function()
         for _, r in ipairs(F.panel.rows) do
             local c = F.PANELS[r.switch.key] and ns.Summon.all[F.PANELS[r.switch.key]]
-            if r.state:GetText() ~= (r.switch.tucks and "hidden" or c and not c.open and "closed" or "on") then return false end
+            if r.state:GetText() ~= (r.switch.tucks and "Hidden" or c and not c.open and "Closed" or "On") then return false end
         end
         return true
     end)())
     check("  one that only puts Blizzard's away says hidden and shown", (function()
         local s = S.BY_KEY.meter
-        return F.Word(s, true) == "hidden" and F.Word(s, false) == "shown" and F.Word(S.BY_KEY.bars, true) == "on"
+        return F.Word(s, true) == "Hidden" and F.Word(s, false) == "Shown" and F.Word(S.BY_KEY.bars, true) == "On"
     end)())
     check("  those come after the ones MyUI replaces", (function()
         local seen = {}
@@ -5903,28 +5903,35 @@ do
     end
     if F.Closed("quests") then quests:Click() end
     quests:Click()
-    check("a click flips one: off is Blizzard's", S.On("quests") == false and quests.state:GetText() == "off")
+    check("a click flips one: off is Blizzard's", S.On("quests") == false and quests.state:GetText() == "Off")
     check("  and one that applies at once waits for nothing", F.WaitingCount() == 0)
     bars:Click()
     check("one that applies on /reload says so", S.On("bars") == false and F.Waiting("bars")
-          and bars.state:GetText():find("reload", 1, true) ~= nil
+          and bars.state:GetText():find("Reload", 1, true) ~= nil
           and F.panel.__header.title:GetText():find("1 to reload", 1, true) ~= nil)
     bars:Click()
     check("  and flipping it back waits for nothing", not F.Waiting("bars") and F.WaitingCount() == 0)
-    F.panel.__footer.actions[2]:Click()
-    check("all off: every switch off", (function()
-        for _, sw in ipairs(S.LIST) do if S.On(sw.key) then return false end end
-        return true
-    end)())
-    F.panel.__footer.actions[1]:Click()
+    S.Set("quests", true)
     PutAway()
-    check("all on: every switch back on, nothing waits", (function()
-        for _, sw in ipairs(S.LIST) do if not S.On(sw.key) then return false end end
-        return F.WaitingCount() == 0
+    check("its only button is Reload: nothing turns everything on or off at once", #F.panel.__footer.actions == 1
+          and F.panel.__footer.actions[1].text:GetText() == "Reload")
+    check("names read alike: each panel, its bar and its row say the same, every noun a capital", (function()
+        for key, pk in pairs(F.PANELS) do
+            local c, label = ns.Summon.all[pk], S.BY_KEY[key].label
+            if c and c.title ~= label then return false, label end
+            if c and ns.Places.BY_KEY[pk].label ~= label then return false, pk end
+        end
+        for _, s in ipairs(S.LIST) do
+            for w in s.label:gmatch("%S+") do
+                if w ~= "and" and not w:find("^%u%l") then return false, s.label end
+            end
+            if not s.mine:find("^%u.*%.$") then return false, s.mine end
+        end
+        return ns.Title("who's online") == "Who's Online"
     end)())
     local was, reloaded = _G.ReloadUI, 0
     _G.ReloadUI = function() reloaded = reloaded + 1 end
-    F.panel.__footer.actions[3]:Click()
+    F.panel.__footer.actions[1]:Click()
     _G.ReloadUI = was
     check("the reload button reloads (a click is a hardware event)", reloaded == 1)
     Home()
@@ -6193,14 +6200,14 @@ do
     check("Blizzard's chat given back is the left column's floor", S.Floor("left") >= 360, S.Floor("left"))
     check("  not the right column's", near(S.Floor("right"), Scale.U(S.BOTTOM_RESERVE)), S.Floor("right"))
 
-    -- A panel whose least does not fit goes to the other column.
+    -- A panel stays in its column whether it fits or not.
     local big = panel("tbig", "left", 102, 40, 40, 40)
     a.expanded, b.expanded = nil, nil
     for _, c in ipairs({ a, b, big }) do c.open = true end
     local cols = S.Layout()
     local moved
     for _, c in ipairs(cols.right) do if c == big then moved = true end end
-    check("a panel that cannot fit moves to the other column", moved and big.column == "right")
+    check("a panel that cannot fit stays in its own column", not moved and #cols.left == 3)
     for _, c in ipairs({ a, b, big }) do c.open = false; S.all[c.key] = nil end
     S.Layout()
     ns.db.switches.chat = wasOn
@@ -6273,7 +6280,7 @@ do
 
     local f = Dev.panel.__footer
     check("the footer: copy, clear, report, on the shared grid", f.actions and #f.actions == 3
-          and f.actions[1].text:GetText() == "copy" and f.actions[3].text:GetText() == "report")
+          and f.actions[1].text:GetText() == "Copy" and f.actions[3].text:GetText() == "Report")
     check("docked down the left with the other panels", Dev.summon.dock == "left")
 
     mock.mouseFoci = { Registry.Get("SelfStack").frame }

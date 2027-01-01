@@ -962,8 +962,8 @@ function Group.BuildFocus()
     b.__health, b.__name, b.__level, b.__number = health, name, level, number
     F.HoverEdge(b, Group.SELF_PAD)
     -- Labelled like the ALT and CTRL pages (round 004 play, Mykel); now
-    -- PLAYER and TARGET are too, in the same place on each.
-    b.__label = F.UnitLabel(b, health, "FOCUS", name)
+    -- Player and Target are too, in the same place on each.
+    b.__label = F.UnitLabel(b, health, "Focus", name)
 
     -- An x after the bar clears the focus (round 004 play). A secure macro
     -- button (/clearfocus is a protected action), drawn as two thin strokes

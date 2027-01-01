@@ -48,7 +48,7 @@ Toast.DEFAULT = { point = "TOP", x = 0, y = -120 }
 
 -- The words over the name, and the picture when the source has none.
 Toast.LABELS = {
-    blue = "Loot", amber = "Quest", green = "Gained", violet = "Message", orange = "Attention",
+    blue = "Loot", amber = "Quest", green = "Gain", violet = "Message", orange = "Alert",
 }
 Toast.ICONS = {
     blue   = "Interface\\Icons\\INV_Misc_Bag_08",

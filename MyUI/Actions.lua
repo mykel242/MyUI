@@ -89,9 +89,9 @@ Actions.BAR_OFFSET = {
 -- The modifier pages, in the order the driver tests them (most specific
 -- first). `stack` is the row's place above bar 1 while assigning.
 Actions.PAGES = {
-    { id = "ac", label = "ALT+CTRL", prefix = "ALT-CTRL-", cond = "[mod:alt,mod:ctrl]", stack = 3, name = "AC" },
-    { id = "c",  label = "CTRL",     prefix = "CTRL-",     cond = "[mod:ctrl]",         stack = 1, name = "C" },
-    { id = "a",  label = "ALT",      prefix = "ALT-",      cond = "[mod:alt]",          stack = 2, name = "A" },
+    { id = "ac", label = "Alt+Ctrl", prefix = "ALT-CTRL-", cond = "[mod:alt,mod:ctrl]", stack = 3, name = "AC" },
+    { id = "c",  label = "Ctrl",     prefix = "CTRL-",     cond = "[mod:ctrl]",         stack = 1, name = "C" },
+    { id = "a",  label = "Alt",      prefix = "ALT-",      cond = "[mod:alt]",          stack = 2, name = "A" },
 }
 
 local HIDE_WHEN = "[petbattle][vehicleui][overridebar][possessbar]"
@@ -191,7 +191,7 @@ local function KeyText(cmd)
     local key = _G.GetBindingKey and _G.GetBindingKey(cmd)
     if not key then return "" end
     local text = _G.GetBindingText and _G.GetBindingText(key, 1) or key
-    return text or ""
+    return (tostring(text or ""):gsub("ALT%-", "Alt-"):gsub("CTRL%-", "Ctrl-"):gsub("SHIFT%-", "Shift-"))
 end
 
 -- MyUI's own keybind text, top-left (button grammar, round 004). Blizzard's
@@ -414,7 +414,7 @@ _G.MyUI_ArrangeBars = function()
                     or "bars: back to one row")
     end
 end
-_G.BINDING_NAME_MYUI_ARRANGE = "Arrange the action bars"
+_G.BINDING_NAME_MYUI_ARRANGE = "Arrange Action Bars"
 
 -- The spellbook (Blizzard_PlayerSpells) and macro window (Blizzard_MacroUI)
 -- load on demand: hooked when they load, or now if they already have.

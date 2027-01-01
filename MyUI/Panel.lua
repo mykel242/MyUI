@@ -27,37 +27,37 @@ local SURFACE = ns.Center and ns.Center.SURFACE or { 10 / 255, 10 / 255, 12 / 25
 Panel.TOGGLES = {
     {
         key   = "chatlog",
-        label = "Blizzard chat log",
+        label = "Blizzard Chat Log",
         get   = function() return ns.Chat and ns.Chat.logHidden ~= true end,
         set   = function(on) ns.Commands.Run("chat " .. (on and "show" or "hide")) end,
     },
     {
         key   = "override",
-        label = "Our chat input on Enter",
+        label = "MyUI Chat Box on Enter",
         get   = function() return ns.Chat and ns.Chat.IsOverriding() end,
         set   = function(on) ns.Commands.Run("chat " .. (on and "on" or "off")) end,
     },
     {
         key   = "raid",
-        label = "Raid frame tab",
+        label = "Raid Frame Tab",
         get   = function() return not (ns.Stow and ns.Stow.IsStowed("raid")) end,
         set   = function(on) ns.Commands.Run(on and "stow show raid" or "stow raid") end,
     },
     {
         key   = "center",
-        label = "Notification centre",
+        label = "Notifications",
         get   = function() return ns.Center and ns.Center.IsOpen() end,
         set   = function(on) ns.Commands.Run(on and "center" or "center close") end,
     },
     {
         key   = "outline",
-        label = "Frame outlines",
+        label = "Frame Outlines",
         get   = function() return ns.Outline and ns.Outline.IsShown() end,
         set   = function(on) ns.Commands.Run("outline " .. (on and "on" or "off")) end,
     },
     {
         key   = "show",
-        label = "Force every frame visible",
+        label = "Show Every Frame",
         get   = function() return ns.Registry.forced == true end,
         set   = function(on) ns.Commands.Run("show " .. (on and "on" or "off")) end,
     },

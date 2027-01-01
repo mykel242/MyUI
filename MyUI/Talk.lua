@@ -180,7 +180,7 @@ function Talk.Build()
     panel.online:SetScript("OnClick", function() if ns.Social then ns.Social.Toggle() end end)
     ns.Frames.HoverEdge(panel.online, 2)
 
-    local items = { { key = nil, label = "all" } }
+    local items = { { key = nil, label = "All" } }
     for _, g in ipairs(Talk.GROUPS) do
         items[#items + 1] = { key = g, hue = Talk.HUE[g], label = Talk.GROUP_LABEL[g] }
     end
@@ -191,7 +191,7 @@ function Talk.Build()
     for i = 1, Talk.ROWS_ALL do rows[i] = Row(i) end
 
     -- The way in to typing: Blizzard's box, already on the filter's channel.
-    local footer = S.Footer(panel, "type...", function() Talk.Type() end,
+    local footer = S.Footer(panel, "Type...", function() Talk.Type() end,
                             function() Talk.expanded = not Talk.expanded; Talk.Refresh() end)
     panel.type = footer.action
 
@@ -202,7 +202,7 @@ function Talk.Build()
             local n = 0
             for _, g in ipairs(Talk.GROUPS) do n = n + (Talk.unread[g] or 0) end
             if n > 0 then return ("%d new"):format(n) end
-            return "nothing new", "textDim"
+            return "Nothing new", "textDim"
         end, frame = panel, header = header, dock = "left", order = 4,
         refresh = function() Talk.Refresh() end,
         rowH = function() return U(Talk.ROW) end,
@@ -253,7 +253,7 @@ function Talk.Refresh()
     local chosen = S.PaintFilters(panel, counts, Talk.filter)
     panel.__header.title:SetText(chosen and ("Chat \194\183 " .. chosen) or "Chat")
     local online = ns.Social and (select(2, ns.Social.Lines())) or 0
-    panel.online.text:SetText(("online %d"):format(online))
+    panel.online.text:SetText(("Online %d"):format(online))
 
     local cap = math.min(S.Rows(Talk.summon, Talk.expanded and Talk.ROWS_ALL or Talk.ROWS), Talk.ROWS_ALL)
     local all = Talk.Lines(math.huge)
@@ -265,7 +265,7 @@ function Talk.Refresh()
         local e = lines[#lines - i + 1]   -- oldest at the top, newest by the box
         if e then
             if e.mine then
-                r.who:SetText("you")
+                r.who:SetText("You")
                 r.who:SetTextColor(Palette.Get("textDim"))
             else
                 ns.Guard.Send(r.who, "SetText", Short(e.who) or "")
@@ -286,7 +286,7 @@ function Talk.Refresh()
     if #lines == 0 then
         local r = rows[1]
         r.who:SetText("")
-        r.text:SetText(Talk.filter and ("no " .. Talk.GROUP_LABEL[Talk.filter] .. " yet") or "nothing yet")
+        r.text:SetText(Talk.filter and ("No " .. Talk.GROUP_LABEL[Talk.filter] .. " yet") or "Nothing yet")
         r.text:SetTextColor(Palette.Get("textDim"))
         r.age:SetText("")
         r.dot:Hide()
@@ -366,4 +366,4 @@ function Talk.OnLogin()
 end
 
 function _G.MyUI_Talk() Talk.Toggle() end
-_G.BINDING_NAME_MYUI_TALK = "Show chat"
+_G.BINDING_NAME_MYUI_TALK = "Toggle Chat"
