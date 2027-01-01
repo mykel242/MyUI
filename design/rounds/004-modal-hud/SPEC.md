@@ -853,7 +853,9 @@ comes back after `/reload`, pinned or not.
 side, leaves a bar in the panel's place, in three columns, the same on every bar: its name; one thing worth knowing; and
 pin and × while the pointer is on it ("pinned" stays). The map keeps its own header instead: zone,
 coordinates and every button where they were ("· mail" when there is some). Quests: what is ready (amber), else the
-quest the arrow follows, else how many. Notifications: how many are new and the latest, else the latest, dim. Online:
+quest the arrow follows, else how many. Notifications: how many are new after
+its name, and the latest with its kind's mark, dim once seen. Pointing at Notifications or Quests lists the first eight on
+a card beside the bar, each with its mark and, for notifications, its kind in a word and its age. Online:
 friends, guild. Chat: how many are new. MyUI: changes waiting for a reload (amber). A click anywhere opens it again. A folded panel comes back folded; its key opens the whole of it.
 **Home** ("features is really MyUI home and should never be fully offscreen"): the features panel, titled MyUI, folds
 where the others close (×, Escape, its key, an unpinned panel in a fight) and sits above the lists in its column, so it

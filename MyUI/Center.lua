@@ -231,7 +231,7 @@ function Center.Build()
     -- Round 005 play ("it seems stuck open"): it goes away by itself once
     -- you are done with it, unless pinned (Summon.lua).
     Center.summon = S.Attach({
-        key = "history", title = "Notifications", summary = Center.Summary, frame = panel, header = header, dock = "left", order = 3,
+        key = "history", title = "Notifications", summary = Center.Summary, peek = Center.Peek, frame = panel, header = header, dock = "left", order = 3,
         refresh = function() Center.Refresh() end,
         rowH = function() return U(Center.ROW_H) end,
         want = function() return math.min(#Center.Rows(Center.ROWS_ALL + 1), Center.ROWS_ALL) end,
@@ -295,13 +295,37 @@ function Center.Summary()
     for _, e in ipairs(db.entries or {}) do
         if (tonumber(e.at) or 0) > seen then n = n + 1 end
     end
-    -- The latest by name, as its row has it.
+    -- The latest by name, as its row has it, with its kind's mark.
     local last = Center.Rows(1)[1]
-    local name = last and last.name
-    if name == nil then return "nothing yet", "textDim" end
-    if ns.Compat.IsSecret(name) or type(name) ~= "string" then name = nil end
-    if n == 0 then return name or "nothing new", "textDim" end
-    return ("%d new"):format(n) .. (name and (": " .. name) or "")
+    if not last then return "nothing yet", "textDim" end
+    return tostring(last.name or ""), n == 0 and "textDim" or nil, ns.Toast.HUES[last.kind], n > 0 and n or nil
+end
+
+--- What a notification is, in a word.
+Center.WORD = { blue = "loot", amber = "quest", green = "gain", orange = "alert", violet = "people" }
+function Center.WordOf(row)
+    if row.kind == "violet" then
+        if row.sub then return "whisper" end
+        if tostring(row.name or ""):find("^Online:") then return "online" end
+    end
+    return Center.WORD[row.kind] or ""
+end
+
+--- The latest few, for the card beside its bar: what is new, or with nothing
+-- new the last ones.
+function Center.Peek(limit)
+    local db = ns.Log and ns.Log.db
+    if not db then return {} end
+    local now, out, rows = ns.Log.Now(), {}, Center.Rows(limit)
+    local news = rows[1] and (tonumber(rows[1].at) or 0) > (db.seen or 0)
+    for _, r in ipairs(rows) do
+        local at = tonumber(r.at) or now
+        if news and at <= (db.seen or 0) then break end
+        out[#out + 1] = { mark = ns.Toast.HUES[r.kind],
+                          text = tostring(r.name or "") .. ((r.count or 1) > 1 and (" x" .. r.count) or ""),
+                          note = ("%s %s"):format(Center.WordOf(r), ns.Toast.FormatAge(now - at)) }
+    end
+    return out
 end
 
 --- Something was noted: the list, or its bar.

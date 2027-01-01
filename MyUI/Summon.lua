@@ -847,7 +847,9 @@ end
 -- columns, the same on every bar: the title, what it says, and the buttons,
 -- which are there while the pointer is ("pinned" always: it is a state). The
 -- whole bar is the button that opens it.
-Summon.BAR_SAYS    = 88       -- where what it says starts
+Summon.BAR_SAYS    = 104      -- where what it says starts; its kind's mark is just before
+Summon.CARD_W      = 280
+Summon.CARD_ROWS   = 8
 Summon.BAR_BUTTONS = 76       -- what the buttons take at the right
 
 -- A panel whose header says enough (spec.paintBar: the map's) keeps that very
@@ -873,22 +875,30 @@ local function BuildBar(c)
     bar.title:SetPoint("LEFT", bar, "LEFT", U(Summon.PAD), 0)
     bar.says = ns.Frames.Text(bar, 10, "textPrimary", "LEFT")
     bar.says:SetPoint("LEFT", bar, "LEFT", U(Summon.BAR_SAYS), 0)
-    bar.says:SetWidth(U(Summon.WIDTH - Summon.BAR_SAYS - Summon.BAR_BUTTONS))
     bar.says:SetWordWrap(false)
+    bar.mark = Summon.Dot(bar)
+    bar.mark:SetPoint("LEFT", bar, "LEFT", U(Summon.BAR_SAYS - Summon.DOT - Summon.GAP), 0)
+    bar.mark:Hide()
     bar.close = CloseButton(bar)
     bar.close:SetPoint("RIGHT", bar, "RIGHT", -U(Summon.PAD - 2), 0)
     bar.pin = PinButton(bar)
     bar.pin:SetPoint("RIGHT", bar.close, "LEFT", -U(6), 0)
     function bar.Buttons(over)
         if over and not c.home then bar.close:Show() else bar.close:Hide() end
-        if over or c:IsPinned() then bar.pin:Show() else bar.pin:Hide() end
+        local pin = over or c:IsPinned()
+        if pin then bar.pin:Show() else bar.pin:Hide() end
+        bar.says:SetWidth(U(Summon.WIDTH - Summon.BAR_SAYS - (pin and Summon.BAR_BUTTONS or Summon.PAD)))
     end
-    local function Enter() bar.Buttons(true) end
+    local function Enter() bar.Buttons(true); Summon.ShowCard(c) end
     -- Onto one of its own buttons is not off the bar.
-    local function Leave() if not bar:IsMouseOver() then bar.Buttons(false) end end
+    local function Leave()
+        if bar:IsMouseOver() then return end
+        bar.Buttons(false)
+        Summon.HideCard(c)
+    end
     bar:SetScript("OnEnter", Enter)
     bar:SetScript("OnLeave", Leave)
-    bar:SetScript("OnHide", function() bar.Buttons(false) end)
+    bar:SetScript("OnHide", function() bar.Buttons(false); Summon.HideCard(c) end)
     bar.close:HookScript("OnLeave", Leave)
     bar.pin:HookScript("OnLeave", Leave)
     end
@@ -906,15 +916,82 @@ local function BuildBar(c)
     return bar
 end
 
+--- Pointed at, a bar lists what is behind it on a card beside it: each with
+-- its mark, and in words what it is (Mykel, 2027-01-01: "we need the type
+-- indicator / tooltip / something... otherwise it is confusing").
+-- spec.peek(n) returns up to n of { mark, text, note }.
+function Summon.ShowCard(c)
+    local list = c.peek and c.peek(Summon.CARD_ROWS) or {}
+    if #list == 0 then return Summon.HideCard(c) end
+    local card = Summon.card
+    if not card then
+        card = CreateFrame("Frame", "MyUISummonCard", UIParent)
+        Summon.Depth(card, 20)
+        card:SetWidth(U(Summon.CARD_W))
+        Summon.Surface(card)
+        card.rows = {}
+        for i = 1, Summon.CARD_ROWS do
+            local r = CreateFrame("Frame", nil, card)
+            r:SetHeight(U(Summon.ROW_H))
+            local y = -U(4) - (i - 1) * U(Summon.ROW_H)
+            r:SetPoint("TOPLEFT", card, "TOPLEFT", U(Summon.PAD), y)
+            r:SetPoint("TOPRIGHT", card, "TOPRIGHT", -U(Summon.PAD), y)
+            r.dot = Summon.Dot(r)
+            r.dot:SetPoint("LEFT")
+            r.note = ns.Frames.Text(r, 10, "textDim", "RIGHT")
+            r.note:SetPoint("RIGHT")
+            r.text = ns.Frames.Text(r, 11, "textPrimary", "LEFT")
+            r.text:SetPoint("LEFT", r.dot, "RIGHT", U(Summon.GAP), 0)
+            r.text:SetPoint("RIGHT", r.note, "LEFT", -U(Summon.GAP), 0)
+            r.text:SetWordWrap(false)
+            card.rows[i] = r
+        end
+        Summon.card = card
+    end
+    card.of = c
+    card:SetScale(c.k)   -- lint:allow R3 a constant from Summon.SIZES, never a unit value
+    for i, r in ipairs(card.rows) do
+        local e = list[i]
+        if e then
+            r.dot:SetHue(e.mark or "textDim")
+            r.text:SetText(e.text or "")
+            r.note:SetText(e.note or "")
+            r:Show()
+        else
+            r:Hide()
+        end
+    end
+    card:SetHeight(#list * U(Summon.ROW_H) + U(8))
+    card:ClearAllPoints()
+    -- On the side away from the screen's edge.
+    if (c.column or c.dock) == "left" then
+        card:SetPoint("TOPLEFT", c.bar, "TOPRIGHT", U(8), 0)
+    else
+        card:SetPoint("TOPRIGHT", c.bar, "TOPLEFT", -U(8), 0)
+    end
+    card:Show()
+    return true
+end
+
+function Summon.HideCard(c)
+    local card = Summon.card
+    if not card or card.of ~= c then return false end
+    card.of = nil
+    card:Hide()
+    return false
+end
+
 --- Write a folded panel's bar. Safe to call for any panel, at any time.
 function Summon.PaintBar(c)
     if not (c and c.open and c.folded and c.bar) then return false end
     if c.paintBar then c.paintBar(c.bar) return true end
-    -- What it says, and its colour: amber for something to do, dim for
-    -- nothing new.
-    local says, hue
-    if c.summary then says, hue = c.summary() end
-    c.bar.title:SetText(c.title)
+    -- What it says; its colour: amber for something to do, dim for nothing
+    -- new; its kind, as the panel marks it; and how many are new.
+    local says, hue, mark, new
+    if c.summary then says, hue, mark, new = c.summary() end
+    c.bar.title:SetText(c.title .. (new and (" \194\183 " .. (new > 99 and "99+" or new)) or ""))
+    if mark then c.bar.mark:SetHue(mark) c.bar.mark:Show() else c.bar.mark:Hide() end
+    if Summon.card and Summon.card.of == c then Summon.ShowCard(c) end
     c.bar.says:SetText(says or "")
     c.bar.says:SetTextColor(Palette.Get(hue or "textPrimary"))
     return true
@@ -1102,7 +1179,7 @@ function Summon.Attach(spec)
                 -- How it shares its column (Summon.Share); none: a fixed size.
                 rowH = spec.rowH, want = spec.want, prefer = spec.prefer, min = spec.min,
                 -- Folded (Summon.FrameOf), and the panel that never goes.
-                title = spec.title or spec.key, summary = spec.summary, paintBar = spec.paintBar, home = spec.home, folded = false,
+                title = spec.title or spec.key, summary = spec.summary, paintBar = spec.paintBar, peek = spec.peek, home = spec.home, folded = false,
                 scrolled = spec.scrolled,
                 chrome = spec.chrome, expanded = spec.expanded, resized = spec.resized,
                 -- Its alpha is the reveal engine's, under this name.

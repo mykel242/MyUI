@@ -461,6 +461,7 @@ local function Build()
     ns.Registry.Add("QuestList", frame, 0)
     Quests.summon = ns.Summon.Attach({
         key = "quests", title = "Quests", summary = function() return Quests.Summary() end,
+        peek = function(n) return Quests.Peek(n) end,
         scrolled = function() Quests.HideCard() end, entry = "QuestList", frame = frame, header = header, dock = "right", order = 1,
         refresh = function() Quests.Refresh() end,
         rowH = function() return U(Quests.ROW) end,
@@ -675,9 +676,19 @@ function Quests.Refresh()
     if Quests.open then ns.Summon.Layout() else ns.Summon.PaintBar(Quests.summon) end
 end
 
+--- The list's first few, for the card beside its bar.
+function Quests.Peek(limit)
+    local out = {}
+    for i, l in ipairs((Quests.Lines())) do
+        if i > limit then break end
+        out[i] = { mark = Quests.HUE[l.kind], text = l.text, note = l.status }
+    end
+    return out
+end
+
 --- What its bar says, folded: what is done, or how many there are.
 function Quests.Summary()
-    local n, ready, first, way = 0, 0, nil, nil
+    local n, ready, first, way, kind, wayKind = 0, 0, nil, nil, nil, nil
     local tracked = API("C_SuperTrack.GetSuperTrackedQuestID")
     for _, item in ipairs(Quests.Items()) do
         n = n + 1
@@ -685,18 +696,18 @@ function Quests.Summary()
             local q = Quests.Read(item.id)
             if item.offer or q.complete then
                 ready = ready + 1
-                first = first or q.title
+                first, kind = first or q.title, kind or item.kind
             elseif item.id == tracked then
-                way = q
+                way, wayKind = q, item.kind
             end
         end
     end
-    if ready == 1 then return "ready: " .. first, "notifAmber" end
+    if ready == 1 then return "ready: " .. first, "notifAmber", Quests.HUE[kind] end
     if ready > 1 then return ("%d ready"):format(ready), "notifAmber" end
     -- The one the arrow points at, and how far along it is.
     if way then
         local _, status = Quests.Progress(way)
-        return (status ~= "" and (status .. " ") or "") .. way.title
+        return (status ~= "" and (status .. " ") or "") .. way.title, nil, Quests.HUE[wayKind]
     end
     if n == 0 then return "no quests", "textDim" end
     return ("%d tracked"):format(n), "textDim"

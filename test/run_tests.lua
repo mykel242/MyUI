@@ -5178,11 +5178,27 @@ do
         c:Fold()
         check("a panel folds to its header, in its place", c.open and c.folded and c.bar:IsShown() and not C.IsOpen()
               and C.panel.__wheel == false and select(2, c.bar:GetPoint(1)) == _G.UIParent)
+        for _, e in ipairs(ns.Log.db.entries) do e.at = ns.Log.Now() - 10 end
         ns.Log.db.seen = ns.Log.Now() - 1
         ns.Log.Add("blue", "One")
         ns.Log.db.entries[1].at = ns.Log.Now()
         C.Changed()
-        check("  its header says what came in", (c.bar.says:GetText() or ""):find("new", 1, true) ~= nil, c.bar.says:GetText())
+        check("  its header says what came in, its kind and how many", c.bar.says:GetText() == "One"
+              and c.bar.mark:IsShown() and c.bar.mark.shape == "diamond"
+              and c.bar.title:GetText() == "Notifications \194\183 1", c.bar.title:GetText())
+        ns.Log.Add("violet", "Online: Aria")
+        ns.Log.db.entries[1].at = ns.Log.Now()
+        C.Changed()
+        check("  a login next has a person's mark", c.bar.mark.shape == "circle" and c.bar.says:GetText() == "Online: Aria")
+        c.bar.scripts.OnEnter(c.bar)
+        local card = Sm.card
+        check("  pointed at, a card lists what is new, each with its mark and what it is", card:IsShown()
+              and card.rows[1].text:GetText() == "Online: Aria" and card.rows[1].note:GetText():find("^online") ~= nil
+              and card.rows[2].text:GetText() == "One" and card.rows[2].note:GetText():find("^loot") ~= nil
+              and not card.rows[3]:IsShown(), card.rows[1].note:GetText())
+        c.bar.scripts.OnLeave(c.bar)
+        check("  and goes with the pointer", not card:IsShown())
+        table.remove(ns.Log.db.entries, 1)
         Sm.Remember()
         local kept = ns.db.wasOpen.history and ns.db.folded.history
         c:Close("asked")
