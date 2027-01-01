@@ -81,6 +81,7 @@ function Social.Friends()
         local g = type(a) == "table" and a.gameAccountInfo
         if type(g) == "table" and g.isOnline then
             out[#out + 1] = { name = a.accountName, bnet = a.accountName,
+                              character = g.clientProgram == "WoW" and g.characterName or nil, realm = g.realmName,
                               zone = g.clientProgram == "WoW" and g.areaName or g.richPresence }
         end
     end
@@ -221,15 +222,42 @@ end
 
 --- Guild first, then friends, each marked with its group; the filter
 -- keeps one. Returns the lines, how many are online in all, and the counts.
+-- A name that can be compared: nil for a secret one.
+local function Plain(s)
+    if ns.Compat.IsSecret(s) or type(s) ~= "string" or s == "" then return nil end
+    return s
+end
+
+--- Is this friend one of the guild members listed above them? The realm
+-- settles two characters of one name, where both sides give it.
+function Social.InGuild(friend, guild)
+    local name = Plain(friend.character) or (not friend.bnet and Plain(friend.name)) or nil
+    if not name then return false end
+    local realm = Plain(friend.realm) or (not friend.bnet and Plain(friend.full) or ""):match("%-(.+)$")
+    for _, g in ipairs(guild) do
+        if Plain(g.name) == name then
+            local theirs = (Plain(g.full) or ""):match("%-(.+)$")
+            if not realm or not theirs or realm:gsub("[%s%-']", "") == theirs:gsub("[%s%-']", "") then return true end
+        end
+    end
+    return false
+end
+
 function Social.Lines()
     local lines = {}
     local guild, friends = Social.Guild(), Social.Friends()
-    local counts = { all = #guild + #friends, guild = #guild, friends = #friends }
+    -- A friend who is also in the guild is one person: one line in the whole
+    -- list, and still a friend under the friends filter.
+    local others = {}
+    for _, f in ipairs(friends) do
+        if not Social.InGuild(f, guild) then others[#others + 1] = f end
+    end
+    local counts = { all = #guild + #others, guild = #guild, friends = #friends }
     if Social.filter ~= "friends" then
         for _, g in ipairs(guild) do g.group = "guild"; lines[#lines + 1] = g end
     end
     if Social.filter ~= "guild" then
-        for _, f in ipairs(friends) do f.group = "friends"; lines[#lines + 1] = f end
+        for _, f in ipairs(Social.filter == "friends" and friends or others) do f.group = "friends"; lines[#lines + 1] = f end
     end
     return lines, counts.all, counts
 end

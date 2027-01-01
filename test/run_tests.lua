@@ -4583,7 +4583,22 @@ do
     -- Summoned panels stay until closed (Summon.lua).
     local Sm = ns.Summon
     Sm.driver:Fire("PLAYER_REGEN_ENABLED")
-    check("  and the end of the fight brings it back", Q.open and Q.summon.open)
+    mock.advance(ns, 1, 2)
+    local early = Q.open
+    Sm.driver:Fire("PLAYER_REGEN_DISABLED")
+    Sm.driver:Fire("PLAYER_REGEN_ENABLED")
+    mock.advance(ns, 1.5, 3)
+    check("  not at once, and another fight starts the wait again", not early and not Q.open)
+    mock.advance(ns, 0.6, 1)
+    check("  then it comes back, fading in slowly", Q.open and Q.summon.open
+          and Registry.Get("QuestList").fadeDuration == Sm.BACK_FADE)
+    check("  opened by hand it is there at once", (function()
+        Q.Close()
+        mock.advance(ns, 1, 4)
+        Q.Open()
+        mock.advance(ns, 0.05, 1)
+        return Registry.Get("QuestList").fadeDuration == ns.Reveal.FADE_IN
+    end)())
     check("a panel stays without a pin, the pointer on it or not", (function()
         Q.frame.__over = true
         mock.advance(ns, 1, 4)
@@ -4595,6 +4610,7 @@ do
         Q.Close()
         Sm.driver:Fire("PLAYER_REGEN_DISABLED")
         Sm.driver:Fire("PLAYER_REGEN_ENABLED")
+        mock.advance(ns, Sm.BACK_AFTER + 0.5, 4)
         return not Q.open
     end)())
     check("pinned, it stays through combat", (function()
@@ -4791,6 +4807,21 @@ do
     So.Filter("friends")
     check("  a filter keeps one group", #So.Lines() == 1 and So.Lines()[1].name == "Cato")
     So.Filter(nil)
+    check("  a friend in the guild is one line, and still under friends", (function()
+        mock.friends[2] = { name = "Aria", connected = true, area = "Dornogal" }
+        local all, total, c = So.Lines()
+        So.Filter("friends")
+        local only = #So.Lines()
+        So.Filter(nil)
+        mock.friends[2] = nil
+        return #all == 2 and total == 2 and c.guild == 1 and c.friends == 2 and only == 2, #all
+    end)())
+    check("  a Battle.net friend is matched by character and realm", (function()
+        local guild = { { name = "Aria", full = "Aria-AreaFifty" } }
+        return So.InGuild({ bnet = "Ari", name = "Ari", character = "Aria", realm = "Area Fifty" }, guild)
+           and not So.InGuild({ bnet = "Ari", name = "Ari", character = "Aria", realm = "Elsewhere" }, guild)
+           and not So.InGuild({ bnet = "Aria", name = "Aria" }, guild)
+    end)())
     Feed.Clear()
     So.OnSystem("|Hplayer:Aria-Realm|h[Aria-Realm]|h has come online.")
     So.OnSystem("|Hplayer:Bren-Realm|h[Bren-Realm]|h has come online.")
@@ -4962,6 +4993,25 @@ do
         return out and btn:GetParent() == mm and p2 == "CENTER" and rel2 == mm and btn:GetWidth() == 31
            and zoom:GetAlpha() == 1, ("%s %s %s %s %s %s"):format(tostring(out), tostring(btn:GetParent() == mm),
            tostring(p2), tostring(rel2 == mm), tostring(btn:GetWidth()), tostring(zoom:GetAlpha()))
+    end)())
+    check("a new area redraws the open map, twice, the zoom left as it was", (function()
+        mock.advance(ns, 2, 8)
+        mm.zooms = {}
+        M.NewArea()
+        mock.advance(ns, 2, 8)
+        local closed = #mm.zooms
+        M.Toggle()
+        mock.advance(ns, 0.1, 1)
+        mm.zooms = {}
+        M.NewArea()
+        M.NewArea()
+        mock.advance(ns, 0.2, 2)
+        local first = #mm.zooms
+        mock.advance(ns, 2, 8)
+        local n, zoom = #mm.zooms, mm.zoom
+        M.Toggle()
+        mock.runTimers()
+        return closed == 0 and first == 2 and n == 4 and zoom == 3, ("%d %d %d %s"):format(closed, first, n, tostring(zoom))
     end)())
     check("LibDBIcon buttons are stood in for: the original hidden, a proxy in the row that clicks through", (function()
         local clicked

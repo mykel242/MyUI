@@ -356,6 +356,30 @@ function Map.OnLogin()
     if ns.Switches and not ns.Switches.On("minimap") then return end
     Map.enabled = true
     Map.Build()
+    -- 2027-01-01 (Mykel, in an instance): blips and no ground again. Redraw
+    -- used to run only as the map opened, so one left open kept whatever the
+    -- last place had drawn. Every new area asks again, and once more after a
+    -- moment: behind a loading screen the first can come too early. Some
+    -- places have no ground to draw; there this changes nothing.
+    local driver = CreateFrame("Frame", "MyUIMapDriver", UIParent)
+    for _, e in ipairs(Map.AREA_EVENTS) do driver:RegisterEvent(e) end
+    driver:SetScript("OnEvent", Map.NewArea)
+    Map.driver = driver
+end
+
+Map.AREA_EVENTS = { "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }
+
+--- Redraw the open map for a new area. Several events come at once: one pass.
+function Map.NewArea()
+    if not Map.open or Map.redrawQueued then return end
+    Map.redrawQueued = true
+    C_Timer.After(0.1, function()
+        if Map.open then Map.Redraw() end
+    end)
+    C_Timer.After(1.5, function()
+        Map.redrawQueued = nil
+        if Map.open then Map.Redraw() end
+    end)
 end
 
 function _G.MyUI_Map()

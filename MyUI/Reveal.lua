@@ -416,7 +416,9 @@ function Reveal.Resolve()
             entry.fadeFrom  = entry.current or entry.resting
             entry.fadeStart = now
             if target > (entry.current or entry.resting) then
-                entry.fadeDuration = Reveal.FADE_IN
+                -- slowIn: this once, gentler (Summon: back after a fight).
+                entry.fadeDuration = entry.slowIn or Reveal.FADE_IN
+                entry.slowIn = nil
             else
                 entry.fadeDuration = Reveal.FADE_OUT
             end

@@ -420,7 +420,7 @@ local function Build()
     Quests.frame, Quests.rows, Quests.details = frame, rows, details
     ns.Registry.Add("QuestList", frame, 0)
     Quests.summon = ns.Summon.Attach({
-        key = "quests", frame = frame, header = header, dock = "right", order = 1,
+        key = "quests", entry = "QuestList", frame = frame, header = header, dock = "right", order = 1,
         refresh = function() Quests.Refresh() end,
         rowH = function() return U(Quests.ROW) end,
         -- The waypoint quest's objectives are chrome: they show whatever

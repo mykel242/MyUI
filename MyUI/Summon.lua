@@ -770,7 +770,9 @@ function Summon.Attach(spec)
                 order = spec.order, refresh = spec.refresh,
                 -- How it shares its column (Summon.Share); none: a fixed size.
                 rowH = spec.rowH, want = spec.want, prefer = spec.prefer, min = spec.min,
-                chrome = spec.chrome, expanded = spec.expanded, resized = spec.resized }
+                chrome = spec.chrome, expanded = spec.expanded, resized = spec.resized,
+                -- Its alpha is the reveal engine's, under this name.
+                entry = spec.entry }
     -- Panels that asked to close on Escape (they put themselves in
     -- UISpecialFrames before attaching); a pin takes them out (SyncEscape).
     do
@@ -860,17 +862,50 @@ end
 
 --- Combat puts away every summoned panel that is not pinned.
 function Summon.OnCombat()
+    Summon.turn = (Summon.turn or 0) + 1      -- nothing comes back mid-fight
     for _, c in pairs(Summon.all) do
         if c.open and not c:IsPinned() then c:Close("combat") end
     end
 end
 
---- The fight is over: what it put away comes back.
-function Summon.AfterCombat()
-    for _, c in pairs(Summon.all) do
-        if c.resume and not c.open then c:Open() end
-        c.resume = nil
+-- 2027-01-01 (Mykel): "I don't like how abruptly panels pop in after
+-- combat". They wait until the fight is surely over, then fade in together.
+-- Opened by hand, a panel is still there at once.
+Summon.BACK_AFTER = 2.0
+Summon.BACK_FADE  = 0.8
+
+--- Fade an opening panel in slowly.
+function Summon.FadeIn(c)
+    if c.entry then
+        local e = ns.Registry.Get(c.entry)
+        if e then e.slowIn = Summon.BACK_FADE end
+        return
     end
+    if not c.fade then
+        c.fade = c.frame:CreateAnimationGroup()
+        local a = c.fade:CreateAnimation("Alpha")
+        a:SetDuration(Summon.BACK_FADE)
+        a:SetFromAlpha(0)
+        a:SetToAlpha(1)
+    end
+    c.fade:Stop()
+    c.fade:Play()
+end
+
+--- The fight is over: what it put away comes back, unless another starts.
+function Summon.AfterCombat()
+    local turn = (Summon.turn or 0) + 1
+    Summon.turn = turn
+    C_Timer.After(Summon.BACK_AFTER, function()
+        if Summon.turn ~= turn or InCombatLockdown() then return end
+        for _, c in pairs(Summon.all) do
+            if c.resume and not c.open then
+                Summon.FadeIn(c)
+                c:Open()
+            end
+            c.resume = nil
+        end
+    end)
 end
 
 --- At login, a panel left pinned comes back open.
