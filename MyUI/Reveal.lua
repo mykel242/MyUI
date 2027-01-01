@@ -31,6 +31,7 @@ ns.Reveal = Reveal
 -- mock-canvas pixel, and this one is converted the same way for consistency --
 -- but it is the single place the spec says "units" rather than leaving the
 -- number bare, so it may not be. Flagged in STATUS; one edit if wrong.
+-- Set again at login, once the scale is known (Scale.Lock).
 Reveal.PROXIMITY = Scale.U(32)
 
 Reveal.DWELL    = 0.140   -- SPEC 4: held 140ms before the cursor claims
@@ -671,6 +672,7 @@ function Reveal.Always()
 end
 
 function Reveal.OnLogin()
+    Reveal.PROXIMITY = Scale.U(32)
     local driver = CreateFrame("Frame", "MyUIRevealDriver", UIParent)
     Reveal.driver = driver
 

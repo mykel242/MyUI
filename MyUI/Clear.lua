@@ -422,9 +422,11 @@ Clear.SIZES = {
     { name = "Compact",  from = 0, fit = 1000, what = "narrower still" },
 }
 
+-- The screen's width as room for the HUD (Scale.Room): a 4K screen at UI
+-- scale 0.64 is 2133 units across, but the HUD is drawn larger on it too.
 local function ScreenWidth()
     local w = _G.UIParent and _G.UIParent.GetWidth and _G.UIParent:GetWidth() or 0
-    return type(w) == "number" and w > 0 and w or nil
+    return type(w) == "number" and w > 0 and ns.Scale.Room(w) or nil
 end
 
 --- The size a width falls in; this screen's when none is given.
@@ -436,11 +438,12 @@ function Clear.ScreenSize(width)
     end
 end
 
---- The width the wings are fitted to: the narrowest screen of this size.
+--- The width the wings are fitted to, in UI units: the narrowest screen of
+-- this size.
 function Clear.FitWidth()
     local width, size = ScreenWidth(), Clear.ScreenSize()
     if not size then return nil end
-    return size.fit and math.min(size.fit, width) or size.from
+    return ns.Scale.FromRoom(size.fit and math.min(size.fit, width) or size.from)
 end
 
 --- This screen's layout: "MyUI Wide"; "MyUI" while the width is unknown.
@@ -1260,6 +1263,12 @@ function Clear.OnLogin()
                 Clear.refitPending = true
                 C_Timer.After(0.5, function()
                     Clear.refitPending = nil
+                    -- Built for the old screen: placing it for the new one
+                    -- at the old size would only save a wrong layout.
+                    if ns.Scale.NeedsReload() then
+                        ns.Print("|cffadb1b8the screen or UI scale changed -- /reload to draw MyUI at the right size|r")
+                        return
+                    end
                     if ns.Layout and ns.Layout.Apply then ns.Layout.Apply() end
                     -- Places are kept per screen size (Places.lua).
                     if ns.Places then ns.Places.Apply({ panel = true }) end

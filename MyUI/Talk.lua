@@ -113,7 +113,7 @@ function Talk.MaybeToast(e, spec)
         wanted = named
     end
     if not wanted then return false end
-    ns.Toast.Add("violet", ("%s: %s"):format(tostring(Short(e.who) or "?"), e.text))
+    ns.Toast.Add("violet", ("%s: %s"):format(tostring(Short(e.who) or "?"), e.text), 1, nil, { label = "Chat" })
     return true
 end
 
@@ -221,7 +221,6 @@ function Talk.Build()
             panel:Hide()
         end,
     })
-    panel:HookScript("OnHide", function() if Talk.summon.open then Talk.summon.open = false end end)
     SetMouse(false)
     return panel
 end

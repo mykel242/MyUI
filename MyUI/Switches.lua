@@ -120,7 +120,8 @@ function Switches.Announce()
             ns.db.stoodDown[key] = addon
             said[#said + 1] = key
             if ns.Toast and ns.Toast.Add then
-                pcall(ns.Toast.Add, "blue", ("%s is loaded: MyUI's %s is off"):format(addon, s.label:lower()))
+                pcall(ns.Toast.Add, "blue", ("%s is loaded: MyUI's %s is off"):format(addon, s.label:lower()),
+                      1, nil, { label = "MyUI" })
             end
         end
     end

@@ -250,7 +250,6 @@ function Map.Build()
         show = function() return Map.Show() end,
         hide = function() Map.Hide() end,
     })
-    panel:HookScript("OnHide", function() if Map.summon.open then Map.summon.open = false end end)
     S.Mouse(panel, false)
     return panel
 end

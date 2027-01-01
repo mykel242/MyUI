@@ -255,6 +255,12 @@ record you can summon.
 
 ### Toasts
 
+- **Amended 2027-01-01** (Mykel: "I never see them, they are too subtle"): a toast is a 400 × 56
+  **card** at the **top centre**, 120 down: the hue down its left edge, a 40 px icon, what it is
+  (12 pt) over its name (18 pt), no age. Three at once; the next six **wait their turn**, and a
+  flood past that ends in one "N more" card. The pointer on a card holds it; in combat cards take
+  no mouse. An open history no longer silences them, and they no longer move beside the left column.
+  This replaces the placement, cap and dwell below.
 - A toast speaks once and leaves after **4s** or on dismissal. Slide + fade in, 180ms.
 - **Toasts appear at `ToastAnchor`, wherever the player puts it** in edit mode (D1). Not a
   fixed column. A toast never covers `SelfStack` or `TargetStrip`. Until the layout layer
@@ -336,7 +342,7 @@ palette entry and nothing at rest may use it.
 | Reveal in | alpha → target, 120ms |
 | Reveal out | alpha → resting, 260ms |
 | Toast entrance | slide + fade, 180ms |
-| Toast leave | 4s dwell, then 200ms fade |
+| Toast leave | 6s dwell (2.5s for the oldest while others wait), then 200ms fade |
 | Peek | 3s visible drain clock |
 | Low-health breathe | 1.0 ↔ 0.55, 1.60s |
 | Rhythm cell came-up | 1px edge cap, 180ms |
@@ -498,6 +504,10 @@ toast opens it at that message. Build it so splitting into two views later is ch
 An original requirement, restated in round 003: MyUI must play well on a **laptop screen**
 (the 16" MacBook Pro, `nyx-minimal`) and on a **widescreen / ultrawide** (`Pallas`).
 
+- **The mock's 960 is the screen's height** (2027-01-01), whatever UI scale makes that: UIParent is
+  768 / scale units tall, so 1200 on a 4K screen at 0.64. Until then the code assumed 768 and drew
+  everything at 64% there. `Scale.Lock` fixes the factor at login; `/myui size 70-150` multiplies it.
+  The Wide / Standard / Compact layouts are chosen by the room left at that size.
 - Every position is an **anchor offset**, never an absolute pixel (already § "Reference
   resolution"). The 1707 × 960 mock is a reference, not a target.
 - The layout layer's grid is **viewport-aware** (§ 9): it measures the usable rect and stays
@@ -817,9 +827,10 @@ at 0; MyUI says what changes:
 **Summoned panels** (`Summon.lua`, round 005 play: the history "seems stuck open"; the two
 panels "should match better"). The quest list and the history share one surface — SPEC 7's dark
 exception, hairlines top and bottom, a header with a title (the history: its hue filters) and
-**pin** / **×** at the right — and one behaviour: an unpinned panel goes 1.5 s after the pointer
-leaves it, 10 s after opening if the pointer never came, and when combat starts. Pinned (amber
-"pinned"), it stays through all of that and comes back open after `/reload`. × always closes and
+**pin** / **×** at the right — and one behaviour: a panel stays until it is closed (2027-01-01;
+it used to leave 1.5 s after the pointer did, or 10 s after opening). Combat puts an unpinned one
+away and brings it back after. Pinned (amber "pinned"), it stays through combat too and comes back
+open after `/reload`. Hiding the whole UI (Alt-Z, a cinematic) is not a close. × always closes and
 unpins. The quest list's rows are left-aligned like the history's; its hover card wears the
 same surface.
 

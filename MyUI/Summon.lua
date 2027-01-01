@@ -6,13 +6,11 @@
 --   * ONE SURFACE. The history's dark surface (SPEC 7's recorded exception:
 --     it exists only while you are looking at it), a hairline top and bottom,
 --     a header row with a title on the left and PIN and CLOSE on the right.
---   * ONE BEHAVIOUR. A summoned panel goes away by itself: LINGER seconds
---     after the pointer leaves it, or UNSEEN seconds after it opened if the
---     pointer never came to it, and when combat starts. Pinned, it stays --
---     through combat and across /reload -- until you unpin or close it.
---     Close (or its key, or Escape for the history) always closes.
---
--- Timing runs on C_Timer: RULES reserves OnUpdate for the reveal engine.
+--   * ONE BEHAVIOUR. A summoned panel stays until you close it: its key,
+--     its x, or Escape for those that take it. It used to leave by itself
+--     1.5 s after the pointer did (Mykel, 2027-01-01: "panels I toggle but
+--     forget to pin disappear too quick"). A fight puts it away and brings
+--     it back after. Pinned, it stays through combat and across /reload.
 
 local ADDON, ns = ...
 
@@ -21,10 +19,6 @@ local U = function(v) return Scale.U(v) end
 
 local Summon = {}
 ns.Summon = Summon
-
-Summon.LINGER   = 1.5
-Summon.UNSEEN   = 10
-Summon.TICK     = 0.25
 
 -- THE GRID (round 005 play: "tighten up the grid and design language so
 -- things line up better -- margins are inconsistent and the panels are
@@ -668,7 +662,6 @@ function Summon.Layout()
     table.sort(order, byOrder)
     for _, c in ipairs(order) do pcall(c.refresh) end
     Summon.busy = false
-    local tops = {}
     for side, col in pairs(columns) do
         local point, ox, oy = Summon.Origin(side)
         local prev
@@ -682,10 +675,7 @@ function Summon.Layout()
             end
             prev = c
         end
-        tops[side] = col[1] and col[1].frame or nil
     end
-    -- Toasts speak beside the left column while it is out, never under it.
-    if ns.Toast and ns.Toast.Beside then ns.Toast.Beside(tops.left) end
     return columns
 end
 
@@ -729,41 +719,11 @@ function Summon.Attach(spec)
         pin.text:SetTextColor(Palette.Get(on and "notifAmber" or "textDim"))
     end
 
-    function c:Watch()
-        if self.watching then return end
-        self.watching = true
-        local function tick()
-            if not self.open or self:IsPinned() then
-                self.watching = false
-                return
-            end
-            local now = ns.Reveal.Now()
-            local over = self.frame.IsMouseOver and self.frame:IsMouseOver()
-            if over then
-                self.seen, self.lastOver = true, now
-            elseif self.seen and now - (self.lastOver or now) >= Summon.LINGER then
-                self:Close("left")
-            elseif not self.seen and now - self.openedAt >= Summon.UNSEEN then
-                self:Close("unseen")
-            end
-            if self.open then
-                C_Timer.After(Summon.TICK, tick)
-            else
-                self.watching = false
-            end
-        end
-        C_Timer.After(Summon.TICK, tick)
-    end
-
     function c:Open()
-        if self.open then
-            self.openedAt = ns.Reveal.Now()
-            return true
-        end
+        if self.open then return true end
         if self.show() == false then return false end
-        self.open, self.seen, self.openedAt = true, false, ns.Reveal.Now()
+        self.open, self.resume = true, nil
         self:PaintPin()
-        if not self:IsPinned() then self:Watch() end
         Summon.Layout()
         return true
     end
@@ -772,6 +732,7 @@ function Summon.Attach(spec)
         if not self.open then return false end
         self.open = false
         self.closedBy = why
+        self.resume = why == "combat" or nil
         self.hide()
         Summon.Home(self)
         Summon.Layout()
@@ -782,11 +743,6 @@ function Summon.Attach(spec)
         DB()[self.key] = on and true or nil
         self:PaintPin()
         Summon.SyncEscape(self)
-        if not on and self.open then
-            self.seen, self.openedAt = true, ns.Reveal.Now()
-            self.lastOver = self.openedAt
-            self:Watch()
-        end
         return self:IsPinned()
     end
 
@@ -797,6 +753,13 @@ function Summon.Attach(spec)
             c:Close("button")
         end)
     end
+    -- Hidden by something else. Escape hides the frame itself: that is a
+    -- close like any other. But OnHide also runs when a PARENT hides (Alt-Z,
+    -- a cinematic), with the frame still shown and about to come back; taking
+    -- that for a close left panels up that neither key nor x could shut.
+    c.frame:HookScript("OnHide", function(f)
+        if c.open and not f:IsShown() then c:Close("hidden") end
+    end)
     c:PaintPin()
     Summon.SyncEscape(c)
     return c
@@ -827,6 +790,14 @@ function Summon.OnCombat()
     end
 end
 
+--- The fight is over: what it put away comes back.
+function Summon.AfterCombat()
+    for _, c in pairs(Summon.all) do
+        if c.resume and not c.open then c:Open() end
+        c.resume = nil
+    end
+end
+
 --- At login, a panel left pinned comes back open.
 function Summon.Restore()
     local opened = {}
@@ -843,6 +814,7 @@ end
 function Summon.OnLogin()
     local driver = CreateFrame("Frame", "MyUISummonDriver", UIParent)
     driver:RegisterEvent("PLAYER_REGEN_DISABLED")
+    driver:RegisterEvent("PLAYER_REGEN_ENABLED")
     -- Blizzard's party frames, given back, appear with a group: the columns
     -- move off them once they have (Summon.Origin).
     driver:RegisterEvent("GROUP_ROSTER_UPDATE")
@@ -860,7 +832,7 @@ function Summon.OnLogin()
             end
             return
         end
-        Summon.OnCombat()
+        if event == "PLAYER_REGEN_ENABLED" then Summon.AfterCombat() else Summon.OnCombat() end
     end)
     Summon.driver = driver
     -- After everything that attaches a panel has built (Core runs this last).

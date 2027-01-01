@@ -139,7 +139,7 @@ Sources.bursts = bursts
 
 --- Announce on the leading edge, roll up on the trailing one.
 -- Returns true when it spoke.
-local function Burst(key, kind, name, count)
+local function Burst(key, kind, name, count, look)
     local now = ns.Reveal.Now()
     local b = bursts[key]
 
@@ -149,7 +149,7 @@ local function Burst(key, kind, name, count)
         return false
     end
 
-    local item = ns.Toast.Add(kind, name, count)
+    local item = ns.Toast.Add(kind, name, count, nil, look)
     bursts[key] = { at = now, item = item }
     return true
 end
@@ -233,6 +233,11 @@ function Sources.LootPasses(id)
     return quality >= Sources.Setting("lootQuality")
 end
 
+--- How an item's toast looks: its own icon.
+function Sources.ItemLook(id)
+    return { icon = id and API("C_Item.GetItemIconByID", id) or nil }
+end
+
 local function OnLoot(text, guid)
     if not Sources.IsSelfLoot(text, guid) then
         return
@@ -244,7 +249,7 @@ local function OnLoot(text, guid)
     if not Sources.LootPasses(id) then
         return
     end
-    ns.Toast.Add("blue", name, count)
+    ns.Toast.Add("blue", name, count, nil, Sources.ItemLook(id))
 end
 
 local function OnRollWon(link, quantity)
@@ -252,7 +257,7 @@ local function OnRollWon(link, quantity)
     if not name then
         return
     end
-    ns.Toast.Add("blue", name, tonumber(quantity) or count)
+    ns.Toast.Add("blue", name, tonumber(quantity) or count, nil, Sources.ItemLook(id))
 end
 
 -- ---------------------------------------------------------------------------
@@ -281,7 +286,8 @@ local function OnCurrency(currencyID, quantity, quantityChange)
     local name = type(info) == "table" and info.name or "Currency"
     -- Keyed per currency: earning two different ones is two things happening,
     -- and only a repeat of the SAME one is a stream.
-    Burst("currency:" .. tostring(currencyID), "green", name, quantityChange)
+    Burst("currency:" .. tostring(currencyID), "green", name, quantityChange,
+          { icon = type(info) == "table" and info.iconFileID or nil })
 end
 
 --- Turn a client format string into a Lua pattern whose one capture is the
@@ -364,7 +370,7 @@ end
 
 local function OnReputation(text)
     local faction = Sources.ParseFaction(text) or "Reputation"
-    Burst("reputation:" .. faction, "green", faction)
+    Burst("reputation:" .. faction, "green", faction, nil, { label = "Reputation" })
 end
 
 -- ---------------------------------------------------------------------------
@@ -531,7 +537,8 @@ Sources.EVENTS = {
     -- violet could take whispers without a fourteenth colour (D1).
     ACHIEVEMENT_EARNED = function(achievementID)
         local _, name = API("GetAchievementInfo", achievementID)
-        ns.Toast.Add("amber", type(name) == "string" and name or "Achievement")
+        ns.Toast.Add("amber", type(name) == "string" and name or "Achievement", 1, nil,
+                     { label = "Achievement" })
     end,
 
     -- violet: whispers. The Aug 28 "You died" row (red, the sixth hue) is

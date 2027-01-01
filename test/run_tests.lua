@@ -259,6 +259,25 @@ check("a hairline is one third of a unit", near(Scale.Hairline(), 1/3))
 check("  not 0.8 units -- 1px means one PHYSICAL pixel", not near(Scale.Hairline(), 0.8))
 check("Snap lands on a pixel boundary", near(Scale.Snap(1.1), 1/3 * 3))
 
+check("the HUD is sized for the screen it is on, not for 768 units", (function()
+    local h, was = _G.UIParent.GetHeight, Scale.MOCK_TO_UNIT
+    _G.UIParent.GetHeight = function() return 1200 end   -- 4K at UI scale 0.64
+    local waits = Scale.NeedsReload()
+    Scale.Lock()
+    local full, room = Scale.U(960), Scale.Room(2133.33)
+    local there = Scale.FromRoom(room)
+    local settled = not Scale.NeedsReload()
+    Scale.SetSize(120)
+    local bigger = Scale.Factor()
+    local pending = Scale.NeedsReload()
+    local refused = Scale.SetSize(400) == nil and Scale.SetSize("x") == nil and Scale.Size() == 120
+    Scale.SetSize(100)
+    _G.UIParent.GetHeight, Scale.MOCK_TO_UNIT = h, was
+    -- The room is 1365 wide, as on any 16:9 screen: the same "MyUI Wide".
+    return waits and settled and near(full, 1200) and near(room, 1365.33, 0.1) and near(there, 2133.33, 0.1)
+       and near(bigger, 1.5) and pending and refused and ns.db.size == nil
+end)())
+
 mock.uiScale = 0.65
 check("a fractional px/unit is reported, not hidden",
       (Scale.IsPixelPerfect()) == false, Scale.PixelsPerUnit())
@@ -1125,19 +1144,61 @@ ns.Log.Clear()
 local spoken = Toast.Add("blue", "Hearthstone")
 check("a toast speaks", Toast.IsSpeaking() and Toast.live[1] == spoken)
 check("  and is in the log first", ns.Log.db.entries[1].name == "Hearthstone")
-check("  painted: name and an age", (function()
+check("  painted: name, what it is, a picture", (function()
     local f = Toast.pool[1]
-    return f.item == spoken and f.name:GetText() == "Hearthstone" and f.age:GetText() == "0s"
+    return f.item == spoken and f.name:GetText() == "Hearthstone" and f.label:GetText() == "Loot"
+end)())
+check("  the source's own words and icon win", (function()
+    Toast.Clear()
+    local it = Toast.Add("amber", "Explorer", 1, nil, { label = "Achievement", icon = 1234 })
+    local f = Toast.pool[1]
+    for _, frame in ipairs(Toast.pool) do if frame.item == it then f = frame end end
+    return f.label:GetText() == "Achievement" and it.icon == 1234
 end)())
 
-mock.advance(ns, Toast.DWELL + 0.1)
-check("it leaves on its own after the 4s dwell", not Toast.IsSpeaking())
+mock.advance(ns, Toast.DWELL - 1, 20)
+check("it is still there a second before its time", Toast.IsSpeaking())
+mock.advance(ns, 2, 8)
+check("  and leaves on its own after the dwell", not Toast.IsSpeaking())
 
 Toast.Clear()
 for i = 1, Toast.CAP + 2 do Toast.Add("amber", "Burst " .. i) end
-check("past the cap, the oldest leave at once", #Toast.live == Toast.CAP, #Toast.live)
-check("  newest at the anchor", Toast.live[1].name == ("Burst " .. (Toast.CAP + 2)))
+check("past the cap, the rest wait their turn", #Toast.live == Toast.CAP and #Toast.waiting == 2, #Toast.live)
+check("  the first ones are read first", Toast.live[Toast.CAP].name == "Burst 1")
 check("  and every one of them is in the log", ns.Log.Count("amber") >= Toast.CAP + 2)
+check("  and every one of them gets on screen", (function()
+    local seen = {}
+    for _ = 1, 160 do
+        for _, it in ipairs(Toast.live) do seen[it.name] = true end
+        mock.advance(ns, 0.25, 1)
+    end
+    for i = 1, Toast.CAP + 2 do if not seen["Burst " .. i] then return false, i end end
+    return not Toast.IsSpeaking() and #Toast.waiting == 0
+end)())
+check("a flood ends in one card that says how many more", (function()
+    Toast.Clear()
+    for i = 1, Toast.CAP + Toast.QUEUE + 4 do Toast.Add("green", "Flood " .. i) end
+    if Toast.missed ~= 4 then return false, Toast.missed end
+    local said
+    for _ = 1, 240 do
+        for _, it in ipairs(Toast.live) do if it.summary then said = it.name end end
+        mock.advance(ns, 0.25, 1)
+    end
+    return said == "4 more" and not Toast.IsSpeaking(), said
+end)())
+check("the pointer on a card holds it", (function()
+    Toast.Clear()
+    local it = Toast.Add("blue", "Held")
+    local f
+    for _, frame in ipairs(Toast.pool) do if frame.item == it then f = frame end end
+    f.__over = true
+    mock.advance(ns, Toast.DWELL + 3, 36)
+    local held = Toast.live[1] == it
+    f.__over = false
+    mock.advance(ns, 1, 4)
+    return held and not Toast.IsSpeaking()
+end)())
+check("an old notification counts in days", Toast.FormatAge(34 * 86400) == "34d" and Toast.FormatAge(7200) == "2h")
 
 Toast.Clear()
 local rolling = Toast.Add("green", "Conquest", 10)
@@ -1827,7 +1888,7 @@ check("phase 3's script covers what PLAN's acceptance names", (function()
     for _, step in ipairs(Testing.scripts[3].steps) do
         text = text .. " " .. step.act:lower() .. " " .. step.expect:lower()
     end
-    for _, word in ipairs({ "toast", "log", "history", "whisper", "four seconds" }) do
+    for _, word in ipairs({ "toast", "log", "history", "whisper", "six seconds" }) do
         if not text:find(word, 1, true) then return false, word end
     end
     return true
@@ -2666,15 +2727,13 @@ check("  closed at rest", Center.IsOpen() == false)
 
 -- "The center is the rail" -- same anchor, growing right, not a window
 -- somewhere else.
-check("it opens at the top of the left dock, and the toasts speak beside it (round 005)", (function()
+check("it opens at the top of the left dock, and the toasts stay where they are", (function()
     Center.Open()
     local p, rel = Center.panel:GetPoint(1)
-    local tp, trel, trp = ns.Toast.Anchor():GetPoint(1)
-    local ok = Center.IsOpen() and p == "TOPLEFT" and rel == UIParent
-       and trel == Center.panel and tp == "TOPLEFT" and trp == "TOPRIGHT"
+    local tp, trel = ns.Toast.Anchor():GetPoint(1)
+    local ok = Center.IsOpen() and p == "TOPLEFT" and rel == UIParent and tp == "TOP" and trel == UIParent
     Center.Close()
-    local _, back = ns.Toast.Anchor():GetPoint(1)
-    return ok and back == UIParent
+    return ok
 end)())
 
 -- Allowed in R3 as SPEC 7's one recorded exception, and still not a palette
@@ -2723,13 +2782,13 @@ check("  clicking the same hue again clears the filter", (function()
     return Center.filter == nil
 end)())
 
--- "Toasts suppress while open ... incoming events insert silently at the top
--- instead of announcing."
-check("a notification arriving while it is open does not toast", (function()
+-- It used to silence them. Panels stay open now (2027-01-01), so an open
+-- history would have meant no toasts at all.
+check("a notification arriving while it is open still toasts", (function()
     Center.Open()
     Feed.Clear()
     Feed.Add("amber", "Quiet arrival")
-    return not ns.Toast.IsSpeaking()
+    return ns.Toast.IsSpeaking()
 end)())
 check("  but it was still posted", Feed.items[1].name == "Quiet arrival")
 check("  and still in the log", Log.db.entries[1].name == "Quiet arrival")
@@ -4521,29 +4580,26 @@ do
     check("combat puts it away", not Q.open and Registry.Get("QuestList").target == 0
           and Q.rows[1]:IsMouseEnabled() == false and Q.frame.__header.close:IsMouseEnabled() == false)
 
-    -- Summoned panels go away by themselves, unless pinned (Summon.lua).
+    -- Summoned panels stay until closed (Summon.lua).
     local Sm = ns.Summon
-    Q.Open()
-    check("a summoned panel the pointer never reaches goes after a while", (function()
-        mock.advance(ns, Sm.UNSEEN - 1, 4)
-        local still = Q.open
-        mock.advance(ns, 1.5, 6)
-        return still and not Q.open and Q.summon.closedBy == "unseen"
-    end)())
-    check("  and once the pointer has been and left, soon after", (function()
-        Q.Open()
+    Sm.driver:Fire("PLAYER_REGEN_ENABLED")
+    check("  and the end of the fight brings it back", Q.open and Q.summon.open)
+    check("a panel stays without a pin, the pointer on it or not", (function()
         Q.frame.__over = true
-        mock.advance(ns, 0.5, 2)
-        Q.frame.__over = false
-        mock.advance(ns, Sm.LINGER - 0.5, 4)
-        local still = Q.open
         mock.advance(ns, 1, 4)
-        return still and not Q.open and Q.summon.closedBy == "left"
+        Q.frame.__over = false
+        mock.advance(ns, 120, 40)
+        return Q.open == true
     end)())
-    check("pinned, it stays: past the pointer leaving and through combat", (function()
+    check("  one you closed before the fight stays closed after it", (function()
+        Q.Close()
+        Sm.driver:Fire("PLAYER_REGEN_DISABLED")
+        Sm.driver:Fire("PLAYER_REGEN_ENABLED")
+        return not Q.open
+    end)())
+    check("pinned, it stays through combat", (function()
         Q.Open()
         Q.summon.header.pin:Click()
-        mock.advance(ns, Sm.UNSEEN + 5, 10)
         Sm.driver:Fire("PLAYER_REGEN_DISABLED")
         return Q.open and Q.summon:IsPinned() and ns.db.pinned.quests == true
            and Q.summon.header.pin.text:GetText() == "pinned"
@@ -4552,6 +4608,31 @@ do
         Q.summon.open = false
         Sm.Restore()
         return Q.open == true
+    end)())
+    -- Alt-Z and cinematics hide UIParent: every panel's OnHide runs while the
+    -- panel itself is still shown. They were left up, deaf to key and x.
+    for _, p in ipairs({ { "map", ns.Map }, { "chat", ns.Talk }, { "social", ns.Social },
+                         { "features", ns.Features }, { "history", ns.Center } }) do
+        check("the UI hidden and back: " .. p[1] .. " still closes", (function()
+            local m = p[2]
+            local wasMM = _G.Minimap
+            if p[1] == "map" then _G.Minimap = mock.frame({ name = "Minimap", parent = _G.UIParent, shown = true }) end
+            m.Toggle()
+            local c = Sm.all[p[1]]
+            if not (c and c.open) then return false, "did not open" end
+            c.frame.scripts.OnHide(c.frame)
+            local still = c.open
+            m.Toggle()
+            _G.Minimap = wasMM
+            return still and not c.open and not c.frame:IsShown()
+        end)())
+    end
+    check("Escape hiding a panel's frame is a close: its place is given up", (function()
+        ns.Social.Toggle()
+        local c = Sm.all.social
+        c.frame:Hide()
+        c.frame.scripts.OnHide(c.frame)
+        return not c.open and ns.Social.open == false
     end)())
     check("close always closes, and unpins", (function()
         Q.summon.header.close:Click()

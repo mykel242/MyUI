@@ -258,6 +258,7 @@ local COMMANDS = {
     { "spacing",      "wing spacing: gap <n> (bar to wing) | padding <n> (between icons) | debuffs <n> (bar to debuffs)" },
     { "bars",         "arrange the action bars: every page on screen, held, until you run it again" },
     { "mods",         "for 10s, what the client sees of ALT / CTRL / SHIFT (mouse-mapped modifiers)" },
+    { "size",         "how big MyUI draws: <70-150> percent (100 is normal), then /reload" },
     { "pct",          "where the health % sits: above (over the bar) | pill (on it)" },
     { "text",         "legibility over bright scenery: shadow | outline | none" },
     { "contrast",     "the dim grey: lift is SPEC 7; normal is the value it replaced" },
@@ -507,6 +508,16 @@ local HANDLERS = {
         ns.Print("watching the modifier keys for 10s -- hold each key, then each mouse button")
         ns.Actions.WatchMods(10)
     end,
+    size         = function(arg)
+        local S = ns.Scale
+        local text = (arg or ""):gsub("%%", "")
+        local n = tonumber(text)
+        if text:match("%S") and not (n and S.SetSize(n)) then
+            ns.Print(("size: a number from %d to %d"):format(S.SIZE_MIN, S.SIZE_MAX))
+            return
+        end
+        ns.Print(("size %d%%%s"):format(S.Size(), S.NeedsReload() and " -- /reload to apply" or ""))
+    end,
     pct          = function(arg)
         local Frames = ns.Frames
         if arg and Frames.SetPctStyle(arg) then
@@ -596,14 +607,14 @@ local HANDLERS = {
             return
         end
         if arg == "demo" then
-            -- One of each hue: more than the stack's cap, so the oldest is
-            -- seen to leave, and every hue lands in the log.
+            -- One of each hue: more than the cap, so the last ones are seen
+            -- to wait their turn, and every hue lands in the log.
             local kinds = { "blue", "amber", "green", "violet", "orange" }
             for i, kind in ipairs(kinds) do
                 Toast.Add(kind, "Notice " .. i, i % 3 + 1)
             end
-            ns.Print(("sent %d -- %d speaking (cap %d), all %d in the log")
-                     :format(#kinds, #Toast.live, Toast.CAP, #kinds))
+            ns.Print(("sent %d -- %d speaking (cap %d), %d waiting, all %d in the log")
+                     :format(#kinds, #Toast.live, Toast.CAP, #Toast.waiting, #kinds))
             return
         end
 
@@ -1134,6 +1145,8 @@ local function Environment()
            tostring(Call(_G.GetScreenWidth)), tostring(Call(_G.GetScreenHeight)),
            tostring(ui and Call(ui.GetEffectiveScale, ui))))
     local layout = ns.Clear and Call(ns.Clear.ActiveLayoutName)
+    ns.Raw(("MyUI size %d%%, %.3f units to a SPEC pixel%s"):format(ns.Scale.Size(), ns.Scale.MOCK_TO_UNIT,
+           ns.Scale.NeedsReload() and " (waiting for a reload)" or ""))
     ns.Raw(("edit mode layout %s, group frames %s %s, role %s"):format(tostring(layout),
            tostring(ns.Clear and Call(ns.Clear.GroupMode)), tostring(ns.Clear and Call(ns.Clear.GroupLook)),
            tostring(ns.Clear and Call(ns.Clear.Role))))

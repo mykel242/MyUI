@@ -102,7 +102,7 @@ function Social.Flush()
     for i = 1, math.min(#names, Social.NAMES) do shown[i] = names[i] end
     local text = "Online: " .. table.concat(shown, ", ")
     if #names > Social.NAMES then text = text .. (" +%d"):format(#names - Social.NAMES) end
-    ns.Toast.Add("violet", text)
+    ns.Toast.Add("violet", text, 1, nil, { label = "Online" })
     return text
 end
 
@@ -216,7 +216,6 @@ function Social.Build()
             panel:Hide()
         end,
     })
-    panel:HookScript("OnHide", function() if Social.summon.open then Social.summon.open = false end end)
     return panel
 end
 

@@ -49,7 +49,8 @@ Target: WoW Midnight 12.1.7, TOC `120107`. Reference source read at build **12.1
 **Next:**
 1. **See the layout prompt in game** on Charon: a spec moved off MyUI's layout, the prompt,
    "switch (reloads)", "keep this one".
-2. **Toasts need a redesign.** Mykel: "they are just too tiny and look like log entries."
+2. **See in game** (branch `fix/size-toasts-panels`, 2027-01-01): the HUD at its real size on 4K,
+   `/myui size`, toasts as cards at the top centre, panels that stay until closed.
 3. **Modular plan** (PLAN "Modular, and Forever"): parts declare flavors, off means absent,
    the Forever build, role/class defaults.
 4. Carried from round 005: chat panel feedback; map stand-ins and hover extras; M3 hover

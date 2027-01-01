@@ -302,7 +302,7 @@ T.Suite("myui-toasts", {
     end,
     tests = {
         { id = "quiet",
-          what = "Nothing speaking: nothing at the left edge at all. No column, no hairline.",
+          what = "Nothing speaking: nothing at the top centre at all.",
           setup = function(api) Baseline(api) end, frames = ToastFrames,
           check = function(api)
               local n = #api.ns().Toast.live
@@ -310,7 +310,7 @@ T.Suite("myui-toasts", {
           end },
 
         { id = "one",
-          what = "One blue toast at the anchor: dot, name, 0s on the right.",
+          what = "One blue card at the top centre: icon, Loot, the name.",
           setup = function(api) Baseline(api); api.myui("notify blue Hearthstone") end,
           wait = 0.8, frames = ToastFrames, beforeShot = FreshAges,
           check = function(api)
@@ -327,7 +327,7 @@ T.Suite("myui-toasts", {
           end },
 
         { id = "long-name",
-          what = "A long name truncates with an ellipsis; the age never yields (H1).",
+          what = "A long name truncates with an ellipsis inside the card.",
           setup = function(api)
               Baseline(api)
               api.myui("notify blue Chunk of Companion Experience and a Great Deal More")

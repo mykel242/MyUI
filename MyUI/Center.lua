@@ -159,10 +159,6 @@ function Center.Build()
         show = function() panel:Show(); Center.Refresh() end,
         hide = function() panel:Hide() end,
     })
-    -- Escape hides the frame directly; keep the behaviour in step.
-    panel:HookScript("OnHide", function()
-        if Center.summon.open then Center.summon.open = false end
-    end)
     return panel
 end
 

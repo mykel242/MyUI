@@ -175,9 +175,6 @@ function Features.Build()
         end,
         hide = function() panel:Hide() end,
     })
-    panel:HookScript("OnHide", function()
-        if Features.summon.open then Features.summon.open = false end
-    end)
     return panel
 end
 

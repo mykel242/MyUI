@@ -164,7 +164,7 @@ local function Build()
     prompt = CreateFrame("Frame", "MyUIKeepPrompt", UIParent)
     S.Depth(prompt, 20)
     prompt:SetSize(U(S.WIDTH + 60), U(10))
-    prompt:SetPoint("TOP", UIParent, "TOP", 0, -U(120))
+    prompt:SetPoint("TOP", UIParent, "TOP", 0, -U(360))   -- under the toasts
     local h = S.Chrome(prompt, "Edit Mode layout")
     h.pin:Hide()
     h.close:SetScript("OnClick", function() Keep.Dismiss() end)

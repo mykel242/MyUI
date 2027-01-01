@@ -223,6 +223,9 @@ loader:SetScript("OnEvent", function(self, event, addon)
     elseif event == "PLAYER_LOGIN" then
         self:UnregisterEvent("PLAYER_LOGIN")
 
+        -- The size of everything, before anything is built at it.
+        ns.Scale.Lock()
+
         -- ORDERED, not a pairs() over a table. Login order is a real
         -- dependency: Frames creates what Registry hands out, and the history
         -- cannot open at the toast anchor until Toast has built it. With pairs() that

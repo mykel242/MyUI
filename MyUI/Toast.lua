@@ -21,26 +21,42 @@ local U = function(v) return Scale.U(v) end
 -- Constants -- SPEC.md 6 and 8
 -- ---------------------------------------------------------------------------
 
-Toast.DWELL   = 4.0     -- SPEC 8: "4s dwell, then 200ms fade"
+-- 2027-01-01 (Mykel: "I never see them, they are too subtle", and before
+-- that "they are just too tiny and look like log entries"): cards, not
+-- lines. A dark surface, the thing's own icon, a name to read at a glance, at
+-- the top centre of the screen where you are already looking. They wait
+-- their turn instead of pushing each other off.
+Toast.DWELL   = 6.0
+Toast.BUSY    = 2.5     -- the oldest one's dwell while others wait
 Toast.IN      = 0.180   -- SPEC 8: "slide + fade, 180ms"
 Toast.OUT     = 0.200
--- SPEC 6: "Simultaneous toasts stack away from the anchor's snapped corner.
--- Cap: tune in Phase 6." Three is a placeholder; past it the oldest leaves at
--- once rather than queueing, because the log already has it.
-Toast.CAP     = 3
+Toast.CAP     = 3       -- on screen at once
+Toast.QUEUE   = 6       -- waiting; past it one card says how many more
 
-Toast.WIDTH   = 220
-Toast.HEIGHT  = 20
-Toast.GAP     = 6       -- between stacked toasts
+Toast.WIDTH   = 400
+Toast.HEIGHT  = 56
+Toast.GAP     = 8       -- between stacked toasts
+Toast.ICON    = 40
+Toast.EDGE    = 4       -- the hue, down the left side
 Toast.DOT     = 10
-Toast.SLIDE   = 12      -- how far a toast travels on entry
-local TEXT_GAP = 8
-local NAME_GAP = 6
+Toast.SLIDE   = 16      -- how far a toast drops on entry
+local PAD = 8
 
--- Where the anchor sits until the layout layer (R4) lets the player place it:
--- the left edge, upper third -- clear of SelfStack (bottom centre) and
--- TargetStrip (top centre), which a toast must never cover (SPEC 6).
-Toast.DEFAULT = { point = "TOPLEFT", x = 16, y = -200 }   -- round 005: the left dock's top
+-- The anchor: clear of the status bars at the top edge, and of the "spec"
+-- profile's target strip and focus (Layout.lua).
+Toast.DEFAULT = { point = "TOP", x = 0, y = -120 }
+
+-- The words over the name, and the picture when the source has none.
+Toast.LABELS = {
+    blue = "Loot", amber = "Quest", green = "Gained", violet = "Message", orange = "Attention",
+}
+Toast.ICONS = {
+    blue   = "Interface\\Icons\\INV_Misc_Bag_08",
+    amber  = "Interface\\Icons\\INV_Misc_Note_01",
+    green  = "Interface\\Icons\\INV_Misc_Coin_01",
+    violet = "Interface\\Icons\\INV_Letter_15",
+    orange = "Interface\\Icons\\INV_Misc_Bell_01",
+}
 
 -- SPEC 6's hues, by meaning. Five, all palette entries: four mean SOMETHING
 -- HAPPENED, orange means SOMETHING WANTS YOU. The Aug 28 sixth hue (red, for
@@ -57,7 +73,7 @@ Toast.HUES = {
 -- Text
 -- ---------------------------------------------------------------------------
 
---- Coarse on purpose: read at a glance.
+--- Coarse on purpose: read at a glance. The history and chat use it.
 function Toast.FormatAge(seconds)
     if type(seconds) ~= "number" or seconds < 0 then
         return "?"
@@ -68,7 +84,10 @@ function Toast.FormatAge(seconds)
     if seconds < 3600 then
         return ("%dm"):format(math.floor(seconds / 60))
     end
-    return ("%dh"):format(math.floor(seconds / 3600))
+    if seconds < 86400 then
+        return ("%dh"):format(math.floor(seconds / 3600))
+    end
+    return ("%dd"):format(math.floor(seconds / 86400))
 end
 
 function Toast.Label(item)
@@ -85,6 +104,8 @@ end
 local anchor
 local pool = {}       -- toast frames, built once; never allocated in combat
 Toast.live = {}       -- items on screen, newest first
+Toast.waiting = {}    -- items whose turn has not come, oldest first
+Toast.missed = 0      -- how many did not fit in the queue either
 
 local function SlotOffset(index)
     return -(index - 1) * U(Toast.HEIGHT + Toast.GAP)
@@ -95,19 +116,31 @@ local function Build(index)
     f:SetFrameStrata(ns.Frames.STRATA)
     f:SetSize(U(Toast.WIDTH), U(Toast.HEIGHT))
 
-    -- Round 005: the hue's shape (Summon.SHAPE), as in every panel.
+    local sf = ns.Summon.SURFACE
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(sf[1], sf[2], sf[3], sf[4])
+    f.edge = f:CreateTexture(nil, "ARTWORK")
+    f.edge:SetPoint("TOPLEFT")
+    f.edge:SetPoint("BOTTOMLEFT")
+    f.edge:SetWidth(U(Toast.EDGE))
+
+    f.icon = f:CreateTexture(nil, "ARTWORK")
+    f.icon:SetSize(U(Toast.ICON), U(Toast.ICON))
+    f.icon:SetPoint("LEFT", f, "LEFT", U(Toast.EDGE + PAD), 0)
+    -- Past the border every icon file carries.
+    if f.icon.SetTexCoord then f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+
+    -- What kind of thing, small, with the hue's shape (Summon.SHAPE) as in
+    -- every panel; under it the thing itself, large.
     f.dot = ns.Summon.Dot(f)
     f.dot:SetSize(U(Toast.DOT), U(Toast.DOT))
-    f.dot:SetPoint("LEFT")
-
-    -- The age never yields; the name truncates against it (SPEC 6, H1). Two
-    -- anchors give the name a real width, the right one tied to the AGE so the
-    -- name gives way to however wide the age is.
-    f.age = ns.Frames.Text(f, 10, "textDim", "RIGHT")
-    f.age:SetPoint("RIGHT")
-    f.name = ns.Frames.Text(f, 11, "textPrimary", "LEFT")
-    f.name:SetPoint("LEFT", f.dot, "RIGHT", U(TEXT_GAP), 0)
-    f.name:SetPoint("RIGHT", f.age, "LEFT", -U(NAME_GAP), 0)
+    f.dot:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", U(PAD + 2), -U(2))
+    f.label = ns.Frames.Text(f, 12, "textDim", "LEFT")
+    f.label:SetPoint("LEFT", f.dot, "RIGHT", U(6), 0)
+    f.name = ns.Frames.Text(f, 18, "textPrimary", "LEFT")
+    f.name:SetPoint("BOTTOMLEFT", f.icon, "BOTTOMRIGHT", U(PAD + 2), 0)
+    f.name:SetPoint("RIGHT", f, "RIGHT", -U(PAD), 0)
     f.name:SetWordWrap(false)
 
     -- SPEC 8: slide + fade in. A Translation snaps back to the anchor when it
@@ -120,7 +153,7 @@ local function Build(index)
     fadeIn:SetToAlpha(1)
     local slide = entrance:CreateAnimation("Translation")
     slide:SetDuration(Toast.IN)
-    slide:SetOffset(U(Toast.SLIDE), 0)
+    slide:SetOffset(0, -U(Toast.SLIDE))
     entrance:SetScript("OnFinished", function() Toast.Layout() end)
     f.entrance = entrance
 
@@ -129,12 +162,7 @@ local function Build(index)
     fadeOut:SetDuration(Toast.OUT)
     fadeOut:SetFromAlpha(1)
     fadeOut:SetToAlpha(0)
-    leave:SetScript("OnFinished", function()
-        f:Hide()
-        f:SetAlpha(1)
-        f.item = nil
-        Toast.Layout()
-    end)
+    leave:SetScript("OnFinished", function() Toast.Gone(f) end)
     f.leave = leave
 
     -- SPEC 6: "A toast can be interacted with." Left click acts on it (a
@@ -170,18 +198,20 @@ local function FreeFrame()
     return nil
 end
 
-local function Paint(f, now)
+local function Paint(f)
     local item = f.item
-    f.dot:SetHue(Toast.HUES[item.kind])
+    local hue = Toast.HUES[item.kind]
+    f.dot:SetHue(hue)
+    f.edge:SetColorTexture(Palette.Get(hue))
+    f.icon:SetTexture(item.icon or Toast.ICONS[item.kind])
+    f.label:SetText(item.label or Toast.LABELS[item.kind])
     f.name:SetText(Toast.Label(item))
-    f.age:SetText(Toast.FormatAge((now or ns.Reveal.Now()) - item.at))
 end
 
---- Repaint every live toast's text and age now, rather than on the next tick.
+--- Repaint every live toast now.
 function Toast.Repaint()
-    local now = ns.Reveal.Now()
     for _, f in ipairs(pool) do
-        if f.item then Paint(f, now) end
+        if f.item then Paint(f) end
     end
 end
 
@@ -192,7 +222,7 @@ function Toast.Layout()
         local f = FrameFor(item)
         if f and not f.entrance:IsPlaying() then
             f:ClearAllPoints()
-            f:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, SlotOffset(i))
+            f:SetPoint("TOP", anchor, "TOP", 0, SlotOffset(i))
         end
     end
 end
@@ -211,8 +241,9 @@ local function Remove(item)
     return false
 end
 
---- Notify: log it, then speak it. Returns the item, or nil plus a reason.
-function Toast.Add(kind, name, count, sub)
+--- Notify: log it, then speak it. look: { icon, label }, either absent.
+-- Returns the item, or nil plus a reason.
+function Toast.Add(kind, name, count, sub, look)
     if not Toast.HUES[kind] then
         return nil, ("unknown type %q -- one of blue, amber, green, violet, orange")
                     :format(tostring(kind))
@@ -220,6 +251,7 @@ function Toast.Add(kind, name, count, sub)
     local item = {
         kind = kind, name = name or kind, count = tonumber(count) or 1,
         sub = sub, at = ns.Reveal.Now(),
+        icon = look and look.icon, label = look and look.label,
     }
     -- The record first, unconditionally.
     if ns.Log and ns.Log.Add then
@@ -239,55 +271,111 @@ function Toast.Bump(item, count)
         ns.Log.Add(item.kind, item.name, count, item.sub)
     end
     local f = FrameFor(item)
-    if f then Paint(f) end
+    if f then
+        Paint(f)
+        item.shown = ns.Reveal.Now()   -- it has just changed: time to read it
+    end
     return item
 end
 
---- Put an item on screen. While the history is open nothing speaks: you are
--- already looking at the record, which refreshes instead.
-function Toast.Speak(item)
-    if not anchor then return end
-    if ns.Center and ns.Center.IsOpen and ns.Center.IsOpen() then
-        ns.Center.Refresh()
-        return
-    end
-    -- Past the cap, the oldest leaves now.
-    while #Toast.live >= Toast.CAP do
-        Toast.Dismiss(Toast.live[#Toast.live], true)
-    end
-    local f = FreeFrame()
-    if not f then return end
-
+local function Show(f, item)
     table.insert(Toast.live, 1, item)
     f.item = item
+    item.shown = ns.Reveal.Now()
     f.leave:Stop()
     f.entrance:Stop()
     Paint(f)
+    -- In a fight a card is for reading: it must not eat a click or a camera
+    -- turn at the top of the screen.
+    f:EnableMouse(not InCombatLockdown())
     f:SetAlpha(1)
     f:Show()
     Toast.Layout()
     -- Start short of the place so the slide has somewhere to come from.
     f:ClearAllPoints()
-    f:SetPoint("TOPLEFT", anchor, "TOPLEFT", -U(Toast.SLIDE), SlotOffset(1))
+    f:SetPoint("TOP", anchor, "TOP", 0, SlotOffset(1) + U(Toast.SLIDE))
     f.entrance:Play()
-
-    C_Timer.After(Toast.DWELL, function()
-        if f.item == item then Toast.Dismiss(item) end
-    end)
+    Toast.Watch(item)
 end
 
---- Leave now: the dwell ran out, it was dismissed, or the cap pushed it off.
+--- Put an item on screen, or in line for it. The log already has it.
+function Toast.Speak(item)
+    if not anchor then return end
+    if ns.Center and ns.Center.IsOpen and ns.Center.IsOpen() then ns.Center.Refresh() end
+    if #Toast.waiting >= Toast.QUEUE then
+        Toast.missed = Toast.missed + 1
+        return
+    end
+    table.insert(Toast.waiting, item)
+    Toast.Next()
+end
+
+--- Bring on whoever is waiting, while there is room.
+function Toast.Next()
+    while #Toast.live < Toast.CAP do
+        local f = FreeFrame()
+        if not f then return end       -- one is still fading; Gone asks again
+        local item = table.remove(Toast.waiting, 1)
+        if not item then
+            if Toast.missed == 0 then return end
+            item = { kind = "orange", name = ("%d more"):format(Toast.missed), count = 1,
+                     label = "Notifications", at = ns.Reveal.Now(), summary = true }
+            Toast.missed = 0
+        end
+        Show(f, item)
+    end
+end
+
+--- Take a toast away when its time is up: DWELL, or BUSY for the oldest
+-- while others wait. Never while the pointer is on it.
+function Toast.Watch(item)
+    local f = FrameFor(item)
+    if not f or Toast.live[1] == nil then return end
+    local live = false
+    for _, other in ipairs(Toast.live) do if other == item then live = true end end
+    if not live then return end
+    local age = ns.Reveal.Now() - item.shown + 0.01
+    local oldest = Toast.live[#Toast.live] == item
+    local queued = #Toast.waiting > 0 or Toast.missed > 0
+    local over = f:IsMouseEnabled() and f:IsMouseOver()
+    if not over and (age >= Toast.DWELL or (oldest and queued and age >= Toast.BUSY)) then
+        Toast.Dismiss(item)
+        return
+    end
+    C_Timer.After(0.25, function() Toast.Watch(item) end)
+end
+
+--- A card has left: its frame is free and the next may come.
+function Toast.Gone(f)
+    if not f.leaving then return end
+    f.leaving = nil
+    f:Hide()
+    f:SetAlpha(1)
+    f.item = nil
+    Toast.Layout()
+    Toast.Next()
+end
+
+--- Leave now: the dwell ran out, or it was dismissed.
 function Toast.Dismiss(item, instant)
     item = item or Toast.live[1]
     if not item or not Remove(item) then return false end
     local f = FrameFor(item)
     if f then
         f.entrance:Stop()
+        f.leaving = item
         if instant then
-            f:Hide()
-            f.item = nil
+            Toast.Gone(f)
         else
             f.leave:Play()
+            -- An animation does not finish while the UI is hidden (Alt-Z),
+            -- and its frame would never come free.
+            C_Timer.After(Toast.OUT + 0.1, function()
+                if f.leaving == item then
+                    f.leave:Stop()
+                    Toast.Gone(f)
+                end
+            end)
         end
     end
     Toast.Layout()
@@ -295,6 +383,7 @@ function Toast.Dismiss(item, instant)
 end
 
 function Toast.Clear()
+    Toast.waiting, Toast.missed = {}, 0
     while Toast.live[1] do Toast.Dismiss(Toast.live[1], true) end
 end
 
@@ -307,6 +396,13 @@ end
 -- hue.
 function Toast.Activate(item)
     Toast.Dismiss(item, true)
+    if item.summary then
+        if ns.Extras() and ns.Center and ns.Center.Open then
+            ns.Center.Open()
+            return "history"
+        end
+        return nil
+    end
     -- Round 005: with MyUI's chat panel, a people toast opens it -- at the
     -- whispers for a whisper -- and a whisper's box is already addressed.
     if item.kind == "violet" and ns.Talk and ns.Talk.Active() then
@@ -350,40 +446,15 @@ function Toast.Anchor()
     return anchor
 end
 
---- Round 005: while summoned panels are docked down the left, toasts speak
--- beside that column instead of under it; nil puts them home.
-function Toast.Beside(frame)
-    if not anchor then return end
-    anchor:ClearAllPoints()
-    if frame then
-        anchor:SetPoint("TOPLEFT", frame, "TOPRIGHT", U(12), 0)
-    else
-        local d = Toast.DEFAULT
-        anchor:SetPoint(d.point, UIParent, d.point, U(d.x), U(d.y))
-    end
-    Toast.Layout()
-end
-
 function Toast.OnLogin()
     if anchor then return end
     anchor = CreateFrame("Frame", "MyUIToastAnchor", UIParent)
     anchor:SetSize(U(Toast.WIDTH), U(Toast.HEIGHT))
     local d = Toast.DEFAULT
     anchor:SetPoint(d.point, UIParent, d.point, U(d.x), U(d.y))
-    -- Two spare: a toast that is fading out still holds its frame for 200ms.
-    for i = 1, Toast.CAP + 2 do
+    -- As many again: a toast that is fading out still holds its frame.
+    for i = 1, Toast.CAP * 2 do
         pool[i] = Build(i)
     end
     Toast.pool = pool
-
-    -- Ages tick on a timer: RULES reserves the one OnUpdate for cursor
-    -- proximity and the peek clock.
-    local function tick()
-        local now = ns.Reveal.Now()
-        for _, f in ipairs(pool) do
-            if f.item then Paint(f, now) end
-        end
-        C_Timer.After(1, tick)
-    end
-    C_Timer.After(1, tick)
 end

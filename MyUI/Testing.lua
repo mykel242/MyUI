@@ -300,8 +300,8 @@ Testing.scripts = {
 
     [3] = {
         title = "R3 — toasts and a history",
-        accept = "A toast speaks once at the toast anchor and leaves after 4s; "
-              .. "past the cap the oldest leaves at once; every notification "
+        accept = "A toast speaks once at the top centre and leaves after 6s; "
+              .. "past the cap the rest wait their turn; every notification "
               .. "is in the log; the history opens filtered; a whisper toast "
               .. "opens chat.",
         steps = {
@@ -312,16 +312,16 @@ Testing.scripts = {
                   return n == 0, n .. " speaking"
               end },
             { cmd = "/myui notify blue Loot", act = "Type /myui notify blue Loot",
-              expect = "A toast slides in at the left edge, upper third: a blue "
-                    .. "dot, the name, an age on the right." },
+              expect = "A card drops in at the top centre: an icon, a blue edge, "
+                    .. "'Loot' small, the name large." },
             { act = "Watch it without touching anything.",
-              expect = "It fades out on its own after about four seconds." },
+              expect = "It fades out on its own after about six seconds." },
             { cmd = { "/myui notify green Urgent", "/myui notify dismiss" },
-              act = "Send the first, then dismiss it before four seconds pass.",
+              act = "Send the first, then dismiss it before six seconds pass.",
               expect = "The toast leaves immediately rather than waiting." },
             { awaits = "notify demo", cmd = "/myui notify demo", act = "Type /myui notify demo",
               expect = "Five sent; three speaking, stacked downward; the "
-                    .. "first two left at once.",
+                    .. "other two follow as they leave.",
               check = function()
                   local n = #ns.Toast.live
                   return n == ns.Toast.CAP, ("%d speaking, cap %d"):format(n, ns.Toast.CAP)
@@ -334,12 +334,12 @@ Testing.scripts = {
                   return n >= 6, n .. " in the log"
               end },
             { cmd = "/myui center violet", act = "Type /myui center violet, then Escape",
-              expect = "The history opens at the toast anchor, filtered to "
+              expect = "The history opens in the left column, filtered to "
                     .. "whispers; Escape closes it." },
             { act = "Have someone whisper you, then click the toast.",
               expect = "Our edit box opens holding /w and their name." },
             { act = "Stand back and look at the screen with nothing speaking.",
-              expect = "Nothing at the left edge at all. No column, no hairline." },
+              expect = "Nothing at the top centre at all." },
         },
     },
 }
