@@ -49,6 +49,9 @@ end
 
 local ns = mock.loadAddon("../MyUI")
 local myuiFrames = #mock.created
+-- Saved data from before the light start: every part on, as the harness's
+-- suites expect (someone new starts without bars, unit and group frames).
+_G.MyUIDB = { schema = ns.SCHEMA_VERSION }
 for i = 1, myuiFrames do
     mock.created[i]:Fire("ADDON_LOADED", "MyUI")
 end

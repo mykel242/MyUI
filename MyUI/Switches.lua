@@ -18,6 +18,8 @@ ns.Switches = Switches
 
 -- In the order /myui override lists them. Your pet peeves first.
 Switches.LIST = {
+    -- The toasts themselves: off, nothing is announced and no source listens.
+    { key = "toasts", label = "Notifications", mine = "loot, mail, quests and gains as cards, and a history", reload = true },
     { key = "quests", yields = { "!KalielsTracker", "ElvUI" }, label = "Quest tracker", mine = "progress as toasts; the list on a key, by kind",
       frames = { "Tracker" } },
     { key = "chat", yields = { "Prat-3.0", "Chattynator", "ElvUI" }, label = "Chat", mine = "MyUI's chat panel in place of Blizzard's",
@@ -40,9 +42,9 @@ Switches.LIST = {
     { key = "bars", yields = { "Bartender4", "Dominos", "ElvUI" }, label = "Action bars", mine = "MyUI's bar: one row, pages on modifiers",
       frames = { "MainBar", "StanceBar" }, reload = true },
     { key = "unitframes", yields = { "ShadowedUnitFrames", "UnhaltedUnitFrames", "PitBull4", "MidnightSimpleUnitFrames", "ElvUI" }, label = "Player, target, focus frames", mine = "MyUI's strips instead",
-      units = { "PlayerFrame", "TargetFrame", "FocusFrame" }, reload = true },
+      units = { "PlayerFrame", "TargetFrame", "FocusFrame", "PetFrame" }, reload = true },
     { key = "group", yields = { "Cell", "Grid2", "VuhDo", "ElvUI" }, label = "Party and raid frames", mine = "MyUI's group frames",
-      units = { "PartyFrame", "CompactPartyFrame", "CompactRaidFrameContainer", "PetFrame" },
+      units = { "PartyFrame", "CompactPartyFrame", "CompactRaidFrameContainer" },
       reload = true },
 }
 
@@ -63,6 +65,13 @@ end
 -- 2026-11-26 (Mykel, Charon): "our chat panel work is too pre-alpha and we
 -- should leave blizz chat enabled until later". Off unless turned on.
 Switches.DEFAULT_OFF = { chat = true }
+
+-- 2027-01-01 (Mykel: "my biggest concern is that this UI will compete with
+-- addons that people can't play without"; "too weird for many"). Someone new
+-- starts with the parts that sit beside any other UI; these wait to be asked
+-- for. New is a database MyUI made itself (Core: start = "light"); everyone
+-- who was here before keeps what they had.
+Switches.NEW_OFF = { bars = true, unitframes = true, group = true }
 
 -- 2026-11-26 (Mykel: "ensure that MyUI is modular enough that users can
 -- disable some or all of it to work with whatever addon build out they
@@ -99,6 +108,7 @@ end
 --- What a switch is when the player has not set it.
 function Switches.Default(key)
     if Switches.Standing()[key] then return false end
+    if Switches.NEW_OFF[key] and ns.db and ns.db.start == "light" then return false end
     return not Switches.DEFAULT_OFF[key]
 end
 
@@ -133,6 +143,12 @@ function Switches.OnLogin()
     C_Timer.After(3, Switches.Announce)
 end
 
+--- Does anything here use MyUI's Edit Mode layout? It places the bars and the
+-- Cooldown Manager round MyUI's own; with both off Edit Mode is not touched.
+function Switches.WantsLayout()
+    return Switches.On("bars") or Switches.On("cooldowns")
+end
+
 --- May Clear adopt this frame (by its Clear.ADOPT name)?
 function Switches.Adopts(name)
     local key = byFrame[name]
@@ -165,8 +181,8 @@ function Switches.Set(key, on)
             C.AdoptOne(name)
         end
     end
-    if key == "social" and not on and ns.Social and ns.Social.open then
-        ns.Social.summon:Close("asked")
+    if key == "social" and ns.Social then
+        if on then ns.Social.Enable() else ns.Social.Disable() end
     end
     if key == "quests" and ns.Quests then
         if on then ns.Quests.Enable() else ns.Quests.Disable() end

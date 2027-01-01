@@ -586,6 +586,9 @@ function Frames.OnLogin()
     if Frames.built then
         return
     end
+    -- Off means absent: with another addon's (or Blizzard's) unit frames, no
+    -- strips of MyUI's are made at all.
+    if ns.Switches and not ns.Switches.On("unitframes") then return end
 
     local selfStack = BuildSelfStack()
     Registry.Add("SelfStack", selfStack, 0.35)

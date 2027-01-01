@@ -30,6 +30,10 @@ local function FreshDB()
     return {
         schema = SCHEMA_VERSION,
         addon  = { version = ns.version, phase = ns.phase },
+        -- Someone new: no bars, unit or group frames until asked for
+        -- (Switches.NEW_OFF), and the notifications and their history on.
+        start  = "light",
+        extras = true,
         -- Per-frame alpha overrides land here in Phase 5.
         alpha  = {},
         -- Every command's output, persisted so it can be read off disk after a

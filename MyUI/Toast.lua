@@ -301,6 +301,7 @@ end
 --- Put an item on screen, or in line for it. The log already has it.
 function Toast.Speak(item)
     if not anchor then return end
+    if ns.Switches and not ns.Switches.On("toasts") then return end
     if ns.Center and ns.Center.IsOpen and ns.Center.IsOpen() then ns.Center.Refresh() end
     if #Toast.waiting >= Toast.QUEUE then
         Toast.missed = Toast.missed + 1

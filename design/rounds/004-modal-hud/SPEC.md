@@ -824,6 +824,13 @@ at 0; MyUI says what changes:
   (again: off). Right-click: open it on the map (out of combat). Rows take clicks only while
   open; the pointer never wakes it; combat closes it.
 
+**Off means absent** (2027-01-01). A part that is off makes no frame, asks for no event and never
+touches the Blizzard frames it would cover; Edit Mode is left alone unless bars or the Cooldown
+Manager are on. `test/test_switches.lua` logs in once per switch to hold it to that. The "toasts"
+switch covers every notification source; "chat" covers MyUI's typing box too; Blizzard's pet frame
+goes with the unit frames. **Someone new** (a database MyUI made itself, `start = "light"`) starts
+without bars, unit frames or group frames, and with the history on; everyone else keeps what they had.
+
 **Summoned panels** (`Summon.lua`, round 005 play: the history "seems stuck open"; the two
 panels "should match better"). The quest list and the history share one surface — SPEC 7's dark
 exception, hairlines top and bottom, a header with a title (the history: its hue filters) and

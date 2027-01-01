@@ -579,6 +579,7 @@ function Sources.Wanted(event)
 end
 
 function Sources.OnLogin()
+    if ns.Switches and not ns.Switches.On("toasts") then return end
     local driver = CreateFrame("Frame", "MyUISourcesDriver", UIParent)
     Sources.driver = driver
 

@@ -23,14 +23,16 @@ local clock, bar
 
 local function BuildClock()
     local stack = Registry.Get("SelfStack")
-    if not stack then
-        return nil
-    end
 
     clock = CreateFrame("Frame", "MyUIPeekClock", UIParent)
     clock:SetFrameStrata(ns.Frames.STRATA)
     clock:SetSize(Scale.U(240), Scale.Hairline())
-    clock:SetPoint("TOPLEFT", stack.frame, "BOTTOMLEFT", 0, -Scale.U(6))
+    if stack then
+        clock:SetPoint("TOPLEFT", stack.frame, "BOTTOMLEFT", 0, -Scale.U(6))
+    else
+        -- No strip of MyUI's to hang from (the unitframes switch is off).
+        clock:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, Scale.U(104))
+    end
 
     bar = clock:CreateTexture(nil, "ARTWORK")
     bar:SetColorTexture(Palette.Get("fillDim"))
@@ -45,9 +47,6 @@ end
 --- Reveal everything for DURATION seconds. Tapping again restarts the clock
 -- rather than extending it, so the drain always reads as a full run.
 function Peek.Start()
-    if not Registry.Get("SelfStack") then
-        return false
-    end
     if not clock then
         BuildClock()
     end

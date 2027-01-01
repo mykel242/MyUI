@@ -1,0 +1,188 @@
+-- MyUI: off means absent. Run: cd test && luajit test_switches.lua
+--
+-- Each case is a login of its own (a child process: the addon builds once per
+-- session). Every Blizzard frame MyUI could take is put in the mock first;
+-- with a switch off, the frames it covers must come through login, entering
+-- the world, a fight, a group change, peek and a pet without one setter
+-- called on them. The same frames with the switch on are the control: a test
+-- that could not see a touch would pass on anything.
+package.path = "./?.lua;" .. package.path
+
+local case = arg and arg[1]
+local LUA = arg and arg[-1] or "luajit"     -- whatever is running this
+
+if not case then
+    local cases = { "all-off", "new", "old", "elvui" }
+    local p = assert(io.popen(LUA .. " test_switches.lua list"))
+    for key in p:lines() do cases[#cases + 1] = key end
+    p:close()
+    local failed, n = 0, 0
+    for _, c in ipairs(cases) do
+        local run = assert(io.popen(LUA .. " test_switches.lua " .. c .. " 2>&1"))
+        local out = run:read("*a")
+        run:close()
+        local ok = out:find("DONE", 1, true) and not out:find("FAIL", 1, true)
+        for _ in out:gmatch("  ok ") do n = n + 1 end
+        io.write(out:gsub("DONE\n", ""), "")
+        if not ok then failed = failed + 1; print("  FAIL case " .. c) end
+    end
+    print(("\n%d checks, %d cases failed"):format(n, failed))
+    os.exit(failed == 0 and 0 or 1)
+end
+
+local mock = require("mockwow")
+mock.install()
+local events = {}
+local realCreate = _G.CreateFrame
+_G.CreateFrame = function(kind, name, ...)
+    local f = realCreate(kind, name, ...)
+    f.__events = {}
+    f.RegisterEvent = function(_, e) f.__events[e] = true end
+    f.RegisterUnitEvent = function(_, e) f.__events[e] = true end
+    f.UnregisterEvent = function(_, e) f.__events[e] = nil end
+    f.UnregisterAllEvents = function() f.__events = {} end
+    events[#events + 1] = f
+    return f
+end
+
+local ns = mock.loadAddon("../MyUI")
+local S, C = ns.Switches, ns.Clear
+if case == "list" then
+    for _, s in ipairs(S.LIST) do print(s.key) end
+    os.exit(0)
+end
+
+local function check(what, ok, detail)
+    print(("  %s %s: %s%s"):format(ok and "ok  " or "FAIL", case, what,
+          not ok and detail and (" -- " .. tostring(detail)) or ""))
+end
+
+-- Blizzard's frames, and which switch covers each.
+local covers = {}
+for _, spec in ipairs(C.ADOPT) do
+    _G[spec[2]] = mock.frame({ name = spec[2], parent = _G.UIParent, shown = true })
+    for _, s in ipairs(S.LIST) do
+        for _, f in ipairs(s.frames or {}) do if f == spec[1] then covers[spec[2]] = s.key end end
+    end
+end
+for _, s in ipairs(S.LIST) do
+    for _, u in ipairs(s.units or {}) do
+        _G[u] = mock.frame({ name = u, parent = _G.UIParent, shown = true })
+        covers[u] = s.key
+    end
+end
+for name in pairs(covers) do
+    local f = _G[name]
+    f.touched = {}
+    for _, m in ipairs({ "SetAlpha", "Hide", "Show", "SetParent", "SetPoint", "ClearAllPoints", "SetScale",
+                         "SetSize", "EnableMouse", "UnregisterAllEvents", "UnregisterEvent", "SetFrameStrata" }) do
+        local real = f[m]
+        f[m] = function(...) f.touched[#f.touched + 1] = m; if real then return real(...) end end
+    end
+end
+
+local off = {}
+if case == "all-off" then
+    for _, s in ipairs(S.LIST) do off[s.key] = false end
+    _G.MyUIDB = { schema = ns.SCHEMA_VERSION, extras = true, switches = off }
+elseif case == "new" then
+    _G.MyUIDB = nil
+elseif case == "old" then
+    _G.MyUIDB = { schema = ns.SCHEMA_VERSION, extras = true }
+elseif case == "elvui" then
+    _G.MyUIDB = { schema = ns.SCHEMA_VERSION, extras = true }
+    _G.C_AddOns = _G.C_AddOns or {}
+    _G.C_AddOns.IsAddOnLoaded = function(n) return n == "ElvUI" end
+else
+    off[case] = false
+    -- Chat is off by default: on here, or its control would be a pass on nothing.
+    _G.MyUIDB = { schema = ns.SCHEMA_VERSION, extras = true, switches = { chat = true, [case] = false } }
+end
+
+_G.MyUILoader:Fire("ADDON_LOADED", "MyUI")
+_G.MyUILoader:Fire("PLAYER_LOGIN")
+local function All(event, ...)
+    for _, f in ipairs(events) do
+        if f.__events[event] and f ~= _G.MyUILoader and f.scripts.OnEvent then f:Fire(event, ...) end
+    end
+end
+for _, e in ipairs({ { "PLAYER_ENTERING_WORLD" }, { "PLAYER_REGEN_DISABLED" }, { "PLAYER_REGEN_ENABLED" },
+                     { "GROUP_ROSTER_UPDATE" }, { "PLAYER_TARGET_CHANGED" }, { "UNIT_PET", "player" },
+                     { "PLAYER_SPECIALIZATION_CHANGED", "player" } }) do
+    All(unpack(e))
+    mock.advance(ns, 3, 12)
+end
+_G.MyUI_Peek()
+mock.advance(ns, 4, 16)
+
+local function Untouched(want)
+    local bad = {}
+    for name, key in pairs(covers) do
+        if want[key] and #_G[name].touched > 0 then bad[#bad + 1] = name .. "(" .. _G[name].touched[1] .. ")" end
+    end
+    table.sort(bad)
+    return #bad == 0, table.concat(bad, " ")
+end
+local function Listening(event)
+    local who = {}
+    for _, f in ipairs(events) do if f.__events[event] then who[#who + 1] = f.__name or "?" end end
+    return #who > 0
+end
+
+-- What each switch draws (registry names, globals) and listens to.
+local DRAWS = { unitframes = { "SelfStack", "TargetStrip", "Cooldowns", "Pet", "Focus" }, bars = { "ActionBar" },
+                group = { "Group" }, quests = { "QuestList" } }
+local GLOBALS = { unitframes = { "MyUISelfButton", "MyUITargetStrip" }, group = { "MyUIPartyHeader", "MyUIRaidHeader" },
+                  chat = { "MyUIChatBox" } }
+local HEARS = { unitframes = { "PLAYER_FOCUS_CHANGED", "UNIT_PET", "UNIT_SPELLCAST_START" },
+                toasts = { "CHAT_MSG_LOOT", "ACHIEVEMENT_EARNED" }, social = { "BN_FRIEND_ACCOUNT_ONLINE" },
+                chat = { "CHAT_MSG_GUILD" }, minimap = { "ZONE_CHANGED_INDOORS" } }
+
+local function Absent(key)
+    for _, n in ipairs(DRAWS[key] or {}) do
+        if ns.Registry.Get(n) then return false, "draws " .. n end
+    end
+    for _, e in ipairs(HEARS[key] or {}) do
+        if Listening(e) then return false, "listens to " .. e end
+    end
+    return true
+end
+
+if case == "new" or case == "old" then
+    local light = case == "new"
+    for _, key in ipairs({ "bars", "unitframes", "group" }) do
+        check(key .. (light and " waits to be asked for" or " stays as it was"), S.On(key) == not light)
+        if light then check("  and is absent", Absent(key)) end
+    end
+    if light then check("Blizzard's bars, unit and group frames are untouched",
+                        Untouched({ bars = true, unitframes = true, group = true })) end
+    for _, key in ipairs({ "toasts", "quests", "social", "minimap" }) do check(key .. " is on", S.On(key)) end
+    check("the history opens", ns.Center.Open() ~= false and ns.Center.IsOpen())
+    if light then
+        S.Set("group", true)
+        check("turned on, it is remembered", ns.db.switches.group == true and S.On("group"))
+    end
+elseif case == "elvui" then
+    for _, key in ipairs({ "bars", "unitframes", "group", "quests", "minimap" }) do
+        check(key .. " stands down and is absent", not S.On(key) and Absent(key))
+    end
+    check("Blizzard's frames there are ElvUI's to handle", Untouched({ bars = true, unitframes = true, group = true,
+          quests = true, minimap = true }))
+else
+    check("Blizzard's frames are untouched", Untouched(off == nil and {} or (function()
+        local w = {}
+        for k in pairs(off) do w[k] = true end
+        return w
+    end)()))
+    for key in pairs(off) do check(key .. " draws and hears nothing", Absent(key)) end
+    if case ~= "all-off" then
+        local touched, drawn = 0, true
+        for name, key in pairs(covers) do if key ~= case and #_G[name].touched > 0 then touched = touched + 1 end end
+        for key in pairs(DRAWS) do if key ~= case and Absent(key) then drawn = false end end
+        check("control: the others still are", touched > 5 and drawn, touched)
+    end
+end
+-- Nothing in the login may have failed along the way.
+local out = ns.GetOutput and ns.GetOutput() or ""
+check("nothing failed to start", not out:find("failed to start", 1, true), out:match("[^\n]*failed to start[^\n]*"))
+print("DONE")

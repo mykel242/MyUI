@@ -30,6 +30,8 @@ if [ -z "$lua" ]; then
 else
     run "addon tests ($lua)" bash -c "cd test && $lua run_tests.lua >/dev/null"
     run "harness tests ($lua)" bash -c "cd test && $lua run_harness_tests.lua >/dev/null"
+    # Off means absent: a login of its own for every switch.
+    run "switches off ($lua)" bash -c "cd test && $lua test_switches.lua >/dev/null"
 fi
 
 # A real parser, not a grep. Bindings.xml shipped "not well-formed" once, from

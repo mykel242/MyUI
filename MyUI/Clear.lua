@@ -1206,6 +1206,8 @@ function Clear.Apply()
     DB().off = nil
     local adopted = Clear.Adopt()
     Clear.Defer("units", Clear.HideUnits)
+    -- Nothing of MyUI's in the layout: Edit Mode is left alone altogether.
+    if ns.Switches and not ns.Switches.WantsLayout() then return adopted end
     Clear.Defer("layout", function()
         -- MyUI's layout back first (Keep.lua), if another setup changed it
         -- on a spec that uses it. Once a login; a spec change asks again.
@@ -1248,8 +1250,11 @@ function Clear.OnLogin()
     local driver = CreateFrame("Frame", "MyUIClearDriver", UIParent)
     Clear.driver = driver
     driver:RegisterEvent("PLAYER_ENTERING_WORLD")
-    driver:RegisterEvent("CHAT_MSG_WHISPER")
-    driver:RegisterEvent("CHAT_MSG_BN_WHISPER")
+    -- A whisper brings Blizzard's chat back up: only where MyUI takes it down.
+    if not ns.Switches or ns.Switches.On("chat") then
+        driver:RegisterEvent("CHAT_MSG_WHISPER")
+        driver:RegisterEvent("CHAT_MSG_BN_WHISPER")
+    end
     -- Round 004 play: moving the game to the laptop screen left the wings
     -- sized for the wider one. A new screen size re-fits everything (once,
     -- after the resize settles).

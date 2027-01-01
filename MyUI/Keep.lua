@@ -228,6 +228,7 @@ function Keep.OnLayoutsUpdated()
 end
 
 function Keep.OnLogin()
+    if ns.Switches and not ns.Switches.WantsLayout() then return end
     local d = CreateFrame("Frame", "MyUIKeepDriver", UIParent)
     d:RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
     d:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")

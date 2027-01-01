@@ -486,6 +486,9 @@ function Chat.OnLogin()
     end
     -- MyUI's own chat box is an extra (MVP M1): Blizzard's box stays in charge.
     if not ns.Extras() then return end
+    -- And it is chat: with the switch off Enter opens Blizzard's box, as the
+    -- features panel says.
+    if ns.Switches and not ns.Switches.On("chat") then return end
     Chat.Build()
     Chat.Watch()
     if ns.db and ns.db.chat and ns.db.chat.override == false then

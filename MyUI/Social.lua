@@ -340,17 +340,30 @@ Social.EVENTS = {
 }
 
 function Social.OnLogin()
-    -- Its own switch, applied at once: the driver always listens and
-    -- does nothing while the switch is off.
-    local d = CreateFrame("Frame", "MyUISocialDriver", UIParent)
+    if ns.Switches and not ns.Switches.On("social") then return end
+    Social.Enable()
+end
+
+--- Its own switch, applied at once: on builds and listens, off listens to
+-- nothing.
+function Social.Enable()
+    local d = Social.driver
+    if not d then
+        d = CreateFrame("Frame", "MyUISocialDriver", UIParent)
+        d:SetScript("OnEvent", function(_, event, ...)
+            local fn = Social.EVENTS[event]
+            if fn then fn(...) end
+        end)
+        Social.driver = d
+    end
     for event in pairs(Social.EVENTS) do pcall(d.RegisterEvent, d, event) end
-    d:SetScript("OnEvent", function(_, event, ...)
-        if ns.Switches and not ns.Switches.On("social") then return end
-        local fn = Social.EVENTS[event]
-        if fn then fn(...) end
-    end)
-    Social.driver = d
     Social.Build()
+end
+
+function Social.Disable()
+    if Social.driver then Social.driver:UnregisterAllEvents() end
+    Social.pending = {}
+    if Social.open then Social.summon:Close("asked") end
 end
 
 function _G.MyUI_Social() Social.Toggle() end

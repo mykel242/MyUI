@@ -489,11 +489,14 @@ local function OnEvent(_, event, unit)
 end
 
 function Bars.OnLogin()
+    if stack then return end
+    -- The group frames read their health through these, with or without
+    -- MyUI's own strips.
+    Bars.BuildCurves()
     local s = Registry.Get("SelfStack")
     local t = Registry.Get("TargetStrip")
-    if not s or not t or stack then return end
+    if not s or not t then return end
     stack, strip = s.frame, t.frame
-    Bars.BuildCurves()
 
     Whiten(stack.health, "fill")
     stack.health.wash = Wash(stack.health)

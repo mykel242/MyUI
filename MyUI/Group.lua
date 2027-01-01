@@ -456,12 +456,6 @@ function Group.Build()
     Precreate(raid, Group.RAID_MAX)
     RegisterStateDriver(party, "visibility", "[group:raid] hide; [group:party] show; hide")
     RegisterStateDriver(raid, "visibility", "[group:raid] show; hide")
-    -- Round 005: with the "group" switch off, Blizzard's party and raid
-    -- frames stay and MyUI's never show.
-    if ns.Switches and not ns.Switches.On("group") then
-        RegisterStateDriver(party, "visibility", "hide")
-        RegisterStateDriver(raid, "visibility", "hide")
-    end
 
     Group.Refresh()
     return true
@@ -1029,25 +1023,34 @@ end
 local UNIT_EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "UNIT_CONNECTION",
                       "UNIT_POWER_UPDATE", "UNIT_LEVEL" }
 
+-- Two switches live here: "group", the party and raid frames; "unitframes",
+-- what is clickable or drawn round your own strip (you, target, focus, pet and
+-- its bar). Off means absent: that half is not made and its events are not
+-- asked for.
+local PARTY_EVENTS = { "GROUP_ROSTER_UPDATE", "PLAYER_ROLES_ASSIGNED", "PLAYER_TARGET_CHANGED" }
+local OWN_EVENTS = { "UNIT_PET", "PET_BAR_UPDATE", "PLAYER_FOCUS_CHANGED" }
+
 function Group.Start()
-    if not Group.Build() then return false end
-    Group.BuildSelf()
-    Group.BuildPet()
-    Group.BuildPetBar()
-    Group.BuildFocus()
-    Group.BuildTarget()
-    ns.Registry.Add("Group", Group.frame, 0)
+    local S = ns.Switches
+    local party, own = not S or S.On("group"), not S or S.On("unitframes")
+    if not party and not own then return true end
+    if InCombatLockdown() then return false end
+    if party and not Group.Build() then return false end
+    if own then
+        Group.BuildSelf()
+        Group.BuildPet()
+        Group.BuildPetBar()
+        Group.BuildFocus()
+        Group.BuildTarget()
+    end
+    if party then ns.Registry.Add("Group", Group.frame, 0) end
     local ev = CreateFrame("Frame")
     Group.events = ev
     for _, e in ipairs(UNIT_EVENTS) do ev:RegisterEvent(e) end
-    ev:RegisterEvent("GROUP_ROSTER_UPDATE")
-    ev:RegisterEvent("PLAYER_ROLES_ASSIGNED")
+    for _, e in ipairs(party and PARTY_EVENTS or {}) do ev:RegisterEvent(e) end
+    for _, e in ipairs(own and OWN_EVENTS or {}) do ev:RegisterEvent(e) end
     ev:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
     ev:RegisterEvent("PLAYER_REGEN_ENABLED")
-    ev:RegisterEvent("PLAYER_TARGET_CHANGED")
-    ev:RegisterEvent("UNIT_PET")
-    ev:RegisterEvent("PET_BAR_UPDATE")
-    ev:RegisterEvent("PLAYER_FOCUS_CHANGED")
     ev:SetScript("OnEvent", function(_, event, unit)
         if event == "PLAYER_TARGET_CHANGED" then
             Group.PaintTargets()
@@ -1086,9 +1089,11 @@ function Group.Start()
         end
     end)
     if ns.Clear and ns.Clear.HideGroupFrames then ns.Clear.HideGroupFrames() end
-    Group.UpdateSplit()
-    Group.UpdatePet()
-    Group.UpdateFocus()
+    if own then
+        Group.UpdateSplit()
+        Group.UpdatePet()
+        Group.UpdateFocus()
+    end
     ns.Reveal.Always()
     ns.Reveal.Snap()
     return true
