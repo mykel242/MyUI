@@ -195,6 +195,39 @@ if case == "new" or case == "old" then
             check(p[1] .. " off closes its panel, on brings it up pinned", gone and Sm.all[p[2]].open
                   and Sm.all[p[2]]:IsPinned())
         end
+        -- Mykel: a reload with every panel closed left an empty screen.
+        do
+            local F = ns.Features
+            local pins = ns.db.pinned
+            local function Reload()
+                Sm.driver:Fire("PLAYER_LOGOUT")
+                for _, c in pairs(Sm.all) do c:Close("asked") end
+                Sm.Restore()
+            end
+            ns.db.pinned = {}
+            for _, c in pairs(Sm.all) do c:Close("asked") end
+            Sm.all.quests:Open()
+            Reload()
+            check("an open panel comes back after a reload without a pin; no other does",
+                  Sm.all.quests.open and not Sm.all.quests:IsPinned() and not F.IsOpen() and not Sm.all.social.open)
+            Sm.driver:Fire("PLAYER_REGEN_DISABLED")
+            Reload()
+            check("  one a fight had put away too", Sm.all.quests.open)
+            Sm.all.quests:Close("asked")
+            Reload()
+            check("with every panel closed the features panel comes up", F.IsOpen() and not Sm.all.quests.open)
+            F.Close()
+            mock.bindings["CTRL-F"] = "MYUI_FEATURES"
+            Reload()
+            check("  not for someone with a key for it", not F.IsOpen())
+            mock.bindings["CTRL-F"] = nil
+            ns.db.start = nil
+            Reload()
+            check("  nor for someone who did not start light", not F.IsOpen())
+            ns.db.start, ns.db.pinned, ns.db.wasOpen = "light", pins, nil
+            Sm.all.quests.resume = nil
+            Sm.Restore()
+        end
         -- "things are hidden but show as ON".
         do
             local F, c = ns.Features, Sm.all.social

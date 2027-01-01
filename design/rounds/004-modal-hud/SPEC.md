@@ -847,8 +847,9 @@ panels "should match better"). The quest list and the history share one surface 
 exception, hairlines top and bottom, a header with a title (the history: its hue filters) and
 **pin** / **×** at the right — and one behaviour: a panel stays until it is closed (2027-01-01;
 it used to leave 1.5 s after the pointer did, or 10 s after opening). Combat puts an unpinned one
-away and brings it back 2 s after the fight, fading in over 0.8 s. Pinned (amber "pinned"), it stays through combat too and comes back
-open after `/reload`. Hiding the whole UI (Alt-Z, a cinematic) is not a close.
+away and brings it back 2 s after the fight, fading in over 0.8 s. Pinned (amber "pinned"), it stays through combat too. What was open
+comes back after `/reload`, pinned or not. With nothing to bring back, someone who started light and has no key for
+the features panel gets that one: never an empty screen. Hiding the whole UI (Alt-Z, a cinematic) is not a close.
 **Each panel has its own size** (2027-01-01): small 0.7, medium 0.85, large 1, a letter in its header
 that a click moves on, or `/myui size <name> <size>`. All start small. The features panel's footer opens the history ("toasts"). × always closes and
 unpins. The quest list's rows are left-aligned like the history's; its hover card wears the

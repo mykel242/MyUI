@@ -1038,14 +1038,34 @@ end
 --- At login, a panel left pinned comes back open.
 function Summon.Restore()
     local opened = {}
+    local was = ns.db and ns.db.wasOpen or {}
     for key, c in pairs(Summon.all) do
-        if DB()[key] == true and not c.open then
+        if (DB()[key] == true or was[key] == true) and not c.open then
             local ok, err = pcall(c.Open, c)
             opened[#opened + 1] = key .. (ok and "" or (" failed: " .. tostring(err)))
         end
     end
+    -- 2027-01-01 (Mykel, a reload with every panel closed): an empty screen
+    -- and nothing that says how to get anything back. Someone who started
+    -- light and has no key for the features panel gets it.
+    if #opened == 0 and ns.db and ns.db.start == "light" and ns.Features
+       and not (_G.GetBindingKey and _G.GetBindingKey("MYUI_FEATURES")) then
+        pcall(ns.Features.Open)
+        opened[1] = "features, as nothing else was"
+    end
     -- Charon: pinned panels on the left did not come back at login.
-    if ns.Dev then ns.Dev.Add("layout", "pinned panels back: " .. table.concat(opened, ", ")) end
+    if ns.Dev then ns.Dev.Add("layout", "panels back: " .. table.concat(opened, ", ")) end
+end
+
+--- What is open as the UI goes away comes back with it, pinned or not --
+-- what a fight has put away included.
+function Summon.Remember()
+    if not ns.db then return end
+    local open = {}
+    for key, c in pairs(Summon.all) do
+        if c.open or c.resume then open[key] = true end
+    end
+    ns.db.wasOpen = open
 end
 
 function Summon.OnLogin()
@@ -1055,6 +1075,7 @@ function Summon.OnLogin()
     -- Blizzard's party frames, given back, appear with a group: the columns
     -- move off them once they have (Summon.Origin).
     driver:RegisterEvent("GROUP_ROSTER_UPDATE")
+    driver:RegisterEvent("PLAYER_LOGOUT")     -- a /reload too
     driver:RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
     local reg = _G.EventRegistry
     if type(reg) == "table" and reg.RegisterCallback then
@@ -1078,6 +1099,7 @@ function Summon.OnLogin()
             end
             return
         end
+        if event == "PLAYER_LOGOUT" then Summon.Remember() return end
         -- Blizzard has placed its frames afresh.
         if event == "EDIT_MODE_LAYOUTS_UPDATED" then C_Timer.After(0, Summon.Layout) return end
         if event == "PLAYER_REGEN_ENABLED" and Summon.nudgeLater then Summon.Layout() end
