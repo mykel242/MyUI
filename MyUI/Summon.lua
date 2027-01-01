@@ -45,8 +45,9 @@ Summon.FOOTER_H = 22
 Summon.DOT      = 8
 Summon.GAP      = 6
 -- Round 005 play: "the panels should start near the top of the screen
--- rather than partway down" -- under Blizzard's status bars at the top edge.
-Summon.DOCK_TOP = -28
+-- rather than partway down". As far from the top edge as from the side
+-- (Mykel, 2027-01-01); Blizzard's status bars up there are in the middle.
+Summon.DOCK_TOP = -16
 -- What a column leaves free at the bottom of the screen: the HUD lives
 -- there (bar, wings, your strip). A panel never grows into it -- it shows
 -- fewer rows and says "+N more" instead.
@@ -463,6 +464,14 @@ local function Rect(f)
     return l * s, (l + w) * s, (b + h) * s, b * s
 end
 
+--- Blizzard keeps its party frame shown, and empty, with no party: on your
+-- own it held the left column 150 units down (Mykel, 2027-01-01, "is there a
+-- reason that the notifications panel is so far down?"). Empty in a raid too.
+local function Empty(name)
+    if name ~= "PartyFrame" then return false end
+    return not (_G.IsInGroup and _G.IsInGroup()) or (_G.IsInRaid and _G.IsInRaid()) or false
+end
+
 --- The Blizzard frames a switch has given back, shown now.
 function Summon.GivenBack()
     local out = {}
@@ -480,7 +489,7 @@ function Summon.GivenBack()
             -- is occluded (party frames)").
             for _, g in ipairs(s.units or {}) do
                 local f = _G[g]
-                if f and f.IsShown and f:IsShown() and f.GetRect then out[#out + 1] = f end
+                if f and not Empty(g) and f.IsShown and f:IsShown() and f.GetRect then out[#out + 1] = f end
             end
         end
     end

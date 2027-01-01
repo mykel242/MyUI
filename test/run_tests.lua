@@ -5730,7 +5730,7 @@ do
             local function Top() return select(5, M.panel:GetPoint(1)) * k end
             check("  MyUI's map there: they step left of it, together", near(buffs.X(), left - Scale.U(Sm.DOCK_GAP), 0.1)
                   and near(buffs.X() - debuffs.X(), 15, 0.1), buffs.X() .. " " .. debuffs.X())
-            check("  and the map is at the top, full width", near(Top(), Scale.U(-28), 0.1)
+            check("  and the map is at the top, full width", near(Top(), Scale.U(-16), 0.1)
                   and near(M.panel:GetWidth(), Scale.U(M.WIDTH), 0.1), Top())
             local at = buffs.X()
             Sm.Layout(); Sm.Layout()
@@ -5757,7 +5757,7 @@ do
         local _, x2 = ns.Summon.Origin("right")
         check("  a tall one: the column steps aside, left of it", x2 <= -(2000 - 1740), x2)
         local _, lx, ly = ns.Summon.Origin("left")
-        check("  and the other column does not move", near(lx, Scale.U(16)) and near(ly, Scale.U(-28)))
+        check("  and the other column does not move", near(lx, Scale.U(16)) and near(ly, Scale.U(-16)))
         -- Charon: a party frame's first rect at login pushed the left
         -- column under the screen. Going under one never leaves less than
         -- MIN_SPAN: past that, the column steps aside.
@@ -5769,9 +5769,30 @@ do
         S.Set("group", false)
         local _, px, py = ns.Summon.Origin("left")
         check("  a frame that would leave the column too short: stepped aside, not gone under",
-              px >= 150 and near(py, Scale.U(-28)), px .. "," .. py)
+              px >= 150 and near(py, Scale.U(-16)), px .. "," .. py)
         S.Set("group", true)
         _G.CompactPartyFrame = wasP
+        -- Blizzard's party frame is shown, and empty, with no party.
+        do
+            local wasF, wasG, wasR = _G.PartyFrame, _G.IsInGroup, _G.IsInRaid
+            local pf = mock.frame({ name = "PartyFrame", shown = true })
+            pf.GetRect = function() return 0, 1200 - 149, 120, 2 end
+            pf.GetEffectiveScale = ui.GetEffectiveScale
+            _G.PartyFrame = pf
+            local function At(group, raid)
+                _G.IsInGroup = function() return group end
+                _G.IsInRaid = function() return raid end
+                return select(3, ns.Summon.Origin("left"))
+            end
+            local was = S.On("group")
+            S.Set("group", false)
+            check("alone, Blizzard's empty party frame does not hold the left column down",
+                  near(At(false, false), Scale.U(-16)), At(false, false))
+            check("  in a party the column goes under it", near(At(true, false), -149 - Scale.U(ns.Summon.DOCK_GAP)), At(true, false))
+            check("  in a raid it is empty again", near(At(true, true), Scale.U(-16)))
+            S.Set("group", was)
+            _G.PartyFrame, _G.IsInGroup, _G.IsInRaid = wasF, wasG, wasR
+        end
         S.Set("minimap", true); S.Set("quests", true)
         PutAway()
         local _, x3, y3 = ns.Summon.Origin("right")
