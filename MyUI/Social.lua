@@ -330,10 +330,7 @@ end
 
 Social.EVENTS = {
     CHAT_MSG_SYSTEM = function(text) Social.OnSystem(text) end,
-    BN_FRIEND_ACCOUNT_ONLINE = function(id)
-        local a = API("C_BattleNet.GetAccountInfoByID", id)
-        Social.CameOnline(type(a) == "table" and a.accountName or nil)
-    end,
+    -- Battle.net friends are announced by the notifications (Sources.lua).
     GUILD_ROSTER_UPDATE = function() if Social.open then Social.Refresh() end end,
     FRIENDLIST_UPDATE = function() if Social.open then Social.Refresh() end end,
     BN_FRIEND_INFO_CHANGED = function() if Social.open then Social.Refresh() end end,

@@ -559,13 +559,47 @@ end
 -- alert (mounts, pets, toys, recipes, dungeon rewards ...) is left alone.
 -- UnregisterEvent is the client's own function: nothing of Blizzard's runs
 -- changed. Events as of AlertFrames.lua, 12.1.7.71586.
-Sources.QUIETED = { "SHOW_LOOT_TOAST", "LOOT_ITEM_ROLL_WON", "ACHIEVEMENT_EARNED", "QUEST_TURNED_IN" }
+-- Achievements keep Blizzard's banner (Mykel, 2027-01-01).
+Sources.QUIETED = { "SHOW_LOOT_TOAST", "LOOT_ITEM_ROLL_WON", "QUEST_TURNED_IN" }
+Sources.FRIEND_ONLINE = "BN_FRIEND_ACCOUNT_ONLINE"
 
 function Sources.QuietBlizzard()
+    Sources.QuietFriends()
     local f = _G.AlertFrame
     if type(f) ~= "table" or type(f.UnregisterEvent) ~= "function" then return 0 end
     for _, event in ipairs(Sources.QUIETED) do f:UnregisterEvent(event) end
     return #Sources.QUIETED
+end
+
+--- The Battle.net popup stops saying "online"; its requests, invitations and
+-- the rest stay. BNToastFrame registers again when its variables load and
+-- whenever its settings change (BNet.lua, 12.1.7.71586), in no promised order
+-- with the login, so each registration is followed by taking it back.
+function Sources.QuietFriends()
+    local f = _G.BNToastFrame
+    if type(f) ~= "table" or type(f.UnregisterEvent) ~= "function" then return end
+    f:UnregisterEvent(Sources.FRIEND_ONLINE)
+    if not Sources.friendsHooked and type(_G.hooksecurefunc) == "function" then
+        Sources.friendsHooked = true
+        hooksecurefunc(f, "RegisterEvent", function(self, event)
+            if event == Sources.FRIEND_ONLINE then self:UnregisterEvent(event) end
+        end)
+    end
+end
+
+--- A Battle.net friend came online. Said here, not by Who's online, so it
+-- holds with that switch off. Blizzard's own rules: not for the phone app, not
+-- without the account's data, and not for someone who turned that popup off --
+-- unless they have Who's online on, which asks for it.
+function Sources.OnFriendOnline(id, companion)
+    if companion or not (ns.Social and ns.Social.CameOnline) then return end
+    if not (ns.Switches and ns.Switches.On("social")) then
+        for _, cvar in ipairs({ "showToastWindow", "showToastOnline" }) do
+            if API("C_CVar.GetCVar", cvar) == "0" then return end
+        end
+    end
+    local a = API("C_BattleNet.GetAccountInfoByID", id)
+    if type(a) == "table" then ns.Social.CameOnline(a.accountName) end
 end
 
 --- Copper as "12g 30s 5c", the empty parts left out.
@@ -663,11 +697,13 @@ Sources.EVENTS = {
     -- violet could take whispers without a fourteenth colour (D1).
     ACHIEVEMENT_EARNED = function(achievementID)
         local _, name = API("GetAchievementInfo", achievementID)
-        ns.Toast.Add("amber", type(name) == "string" and name or "Achievement", 1, nil,
-                     { label = "Achievement" })
+        -- The history only: Blizzard's banner says it.
+        ns.Toast.Note("amber", type(name) == "string" and name or "Achievement", 1)
     end,
 
-    -- violet: whispers. The Aug 28 "You died" row (red, the sixth hue) is
+    -- violet: people
+    BN_FRIEND_ACCOUNT_ONLINE = function(...) Sources.OnFriendOnline(...) end,
+    -- Whispers. The Aug 28 "You died" row (red, the sixth hue) is
     -- dropped in round 003.
     CHAT_MSG_WHISPER = function(_, sender)
         OnWhisper(sender, true)

@@ -929,6 +929,10 @@ blurry beside MyUI's. They go through MyUI's toasts where the event is one MyUI 
 and are quieted otherwise. Never a fourteenth colour.
 
 **Built for alerts (2027-01-01, `Sources.QuietBlizzard`).** Blizzard's alerts for loot, currency,
-money, rolls won, achievements and quests turned in are off while MyUI's notifications are on;
-MyUI says them, money included. The rest (mounts, pets, toys, recipes, dungeon rewards) stay
-Blizzard's. The Battle.net toast is not done yet.
+money, rolls won and quests turned in are off while MyUI's notifications are on;
+MyUI says them, money included. The rest (achievements, mounts, pets, toys, recipes, dungeon
+rewards) stay Blizzard's; an achievement is also written in the history.
+
+**Battle.net (`Sources.QuietFriends`).** "Friend is online" is MyUI's card, part of Notifications
+and so independent of Who's online, which adds guild mates and character friends. Friend requests,
+invitations, broadcasts and "offline" stay in Blizzard's popup.

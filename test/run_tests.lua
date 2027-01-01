@@ -1297,7 +1297,7 @@ check("every event SPEC 6 names is wired, and only those", (function()
         "CHAT_MSG_LOOT", "SHOW_LOOT_TOAST", "LOOT_ITEM_ROLL_WON",
         "QUEST_ACCEPTED", "QUEST_TURNED_IN",
         "CURRENCY_DISPLAY_UPDATE", "CHAT_MSG_COMBAT_FACTION_CHANGE",
-        "ACHIEVEMENT_EARNED", "CHAT_MSG_WHISPER", "CHAT_MSG_BN_WHISPER",
+        "ACHIEVEMENT_EARNED", "BN_FRIEND_ACCOUNT_ONLINE", "CHAT_MSG_WHISPER", "CHAT_MSG_BN_WHISPER",
         "UPDATE_PENDING_MAIL", "BAG_UPDATE_DELAYED", "UPDATE_INVENTORY_DURABILITY",
         "PARTY_INVITE_REQUEST", "GUILD_INVITE_REQUEST",
     }
@@ -1536,9 +1536,11 @@ check("every variant the client ships was found, not listed",
 -- --- violet: achievements --------------------------------------------------
 
 mock.achievements[5] = "Explorer"
+ns.Log.Clear()
 got = fire("ACHIEVEMENT_EARNED", 5)
-check("an achievement posts an amber row (round 003)", got ~= nil and got.kind == "amber")
-check("  named", got and got.name == "Explorer")
+check("an achievement has no card: Blizzard's banner says it", got == nil)
+check("  but is in the history, amber and named", ns.Log.Count("amber") == 1
+      and ns.Log.db.entries[1].name == "Explorer")
 
 -- --- orange: something wants you -------------------------------------------
 

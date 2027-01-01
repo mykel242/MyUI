@@ -86,6 +86,12 @@ _G.AlertFrame = mock.frame({ name = "AlertFrame", parent = _G.UIParent, shown = 
 local quiet = {}
 _G.AlertFrame.UnregisterEvent = function(_, e) quiet[#quiet + 1] = e end
 
+-- Its Battle.net popup, which registers again whenever its settings load.
+local bn = { ears = { BN_FRIEND_ACCOUNT_ONLINE = true, BN_FRIEND_INVITE_ADDED = true } }
+function bn:RegisterEvent(e) self.ears[e] = true end
+function bn:UnregisterEvent(e) self.ears[e] = nil end
+_G.BNToastFrame = bn
+
 local off = {}
 if case == "all-off" then
     for _, s in ipairs(S.LIST) do off[s.key] = false end
@@ -140,7 +146,7 @@ local DRAWS = { unitframes = { "SelfStack", "TargetStrip", "Cooldowns", "Pet", "
 local GLOBALS = { unitframes = { "MyUISelfButton", "MyUITargetStrip" }, group = { "MyUIPartyHeader", "MyUIRaidHeader" },
                   chat = { "MyUIChatBox" } }
 local HEARS = { unitframes = { "PLAYER_FOCUS_CHANGED", "UNIT_PET", "UNIT_SPELLCAST_START" },
-                toasts = { "CHAT_MSG_LOOT", "ACHIEVEMENT_EARNED" }, social = { "BN_FRIEND_ACCOUNT_ONLINE" },
+                toasts = { "CHAT_MSG_LOOT", "BN_FRIEND_ACCOUNT_ONLINE" }, social = { "GUILD_ROSTER_UPDATE" },
                 chat = { "CHAT_MSG_GUILD" }, minimap = { "ZONE_CHANGED_INDOORS" } }
 
 local function Absent(key)
@@ -196,6 +202,32 @@ end
 local said = S.On("toasts")
 check(said and "Blizzard's duplicate alerts are quiet" or "Blizzard's alerts are left alone",
       (#quiet > 0) == said, #quiet)
+for _, e in ipairs(quiet) do
+    if e == "ACHIEVEMENT_EARNED" then check("achievements keep Blizzard's banner", false) end
+end
+bn:RegisterEvent("BN_FRIEND_ACCOUNT_ONLINE")
+check(said and "Blizzard's friend popup stays quiet, settings reloaded" or "Blizzard's friend popup is left alone",
+      (bn.ears.BN_FRIEND_ACCOUNT_ONLINE == nil) == said and bn.ears.BN_FRIEND_INVITE_ADDED == true)
+if said then
+    _G.C_BattleNet = _G.C_BattleNet or {}
+    _G.C_BattleNet.GetAccountInfoByID = function(id) return id == 7 and { accountName = "Testfriend" } or nil end
+    local cvars = {}
+    _G.C_CVar = _G.C_CVar or {}
+    _G.C_CVar.GetCVar = function(n) return cvars[n] or "1" end
+    local function Online(...)
+        ns.Log.Clear()
+        All("BN_FRIEND_ACCOUNT_ONLINE", ...)
+        mock.advance(ns, 3, 12)
+        local e = ns.Log.db.entries
+        return #e, e[1] and e[1].name
+    end
+    local n, name = Online(7, false)
+    check("a friend online is one card", n == 1 and name == "Online: Testfriend", name)
+    check("  not for the phone app, nor without their data", Online(7, true) == 0 and Online(8, false) == 0)
+    cvars.showToastOnline = "0"
+    check("  Blizzard's popup turned off is respected, unless Who's online is on",
+          Online(7, false) == (S.On("social") and 1 or 0))
+end
 -- Nothing in the login may have failed along the way.
 local out = ns.GetOutput and ns.GetOutput() or ""
 check("nothing failed to start", not out:find("failed to start", 1, true), out:match("[^\n]*failed to start[^\n]*"))
