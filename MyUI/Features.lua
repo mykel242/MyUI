@@ -114,6 +114,12 @@ local function BuildRow(parent, index)
     return row
 end
 
+--- A switch's state in a word.
+function Features.Word(s, on)
+    if s.tucks then return on and "hidden" or "shown" end
+    return on and "on" or "off"
+end
+
 --- The note line when nothing is pointed at.
 function Features.Hint()
     local n = Features.WaitingCount()
@@ -195,7 +201,7 @@ function Features.Refresh()
         -- Stood down for another addon, and not set by the player: say which.
         local stood = not on and ns.Switches.Standing()[s.key]
         if stood and ns.db and ns.db.switches and ns.db.switches[s.key] ~= nil then stood = nil end
-        row.state:SetText((on and "on" or "off") .. (stood and (" \194\183 " .. stood) or "")
+        row.state:SetText(Features.Word(s, on) .. (stood and (" \194\183 " .. stood) or "")
                           .. (waiting and " \194\183 reload" or ""))
         row.state:SetTextColor(Palette.Get(waiting and "notifAmber" or (on and "textPrimary" or "textDim")))
         row:EnableMouse(open)

@@ -174,6 +174,43 @@ if case == "new" or case == "old" then
         for _, s in ipairs(S.LIST) do if S.On(s.key) then on[#on + 1] = s.key end end
         check("three parts on and no more", #on == 3, table.concat(on, " "))
     end
+    local Sm = ns.Summon
+    check(light and "the features panel is up and pinned, on the right" or "the features panel is not forced open",
+          ns.Features.IsOpen() == light and Sm.all.features:IsPinned() == light
+          and Sm.all.features.dock == (light and "right" or "left"))
+    if light then
+        -- Mykel, 2027-01-01: on "just hid the default map".
+        local M, mm = ns.Map, _G.Minimap
+        local home = mm:GetParent()
+        ns.Features.Flip("minimap", true)
+        mock.advance(ns, 1, 4)
+        check("minimap turned on brings MyUI's map up, pinned, at once", M.open == true and M.summon:IsPinned()
+              and M.panel:IsShown() and mm:GetParent() == M.panel.area)
+        _G.MyUI_Map()
+        local closed = not M.open
+        _G.MyUI_Map()
+        check("  and its key works without a reload", closed and M.open)
+        ns.Features.Flip("minimap", false)
+        mock.advance(ns, 1, 4)
+        check("  off gives Blizzard's back where it was", not M.open and mm:GetParent() == home and not M.Active()
+              and ns.Registry.Get("Minimap") == nil and ns.Registry.Get("MinimapMap") == nil and mm:GetAlpha() == 1)
+        -- On MyUI's Edit Mode layout with nothing of MyUI's in it: it hides
+        -- every bar, so the player's own comes back. On their own: untouched.
+        local C, set = ns.Clear, nil
+        local name, give = C.ActiveLayoutName, C.RestoreLayout
+        _G.C_EditMode = _G.C_EditMode or {}
+        local wasSet = _G.C_EditMode.SetActiveLayout
+        _G.C_EditMode.GetLayouts = _G.C_EditMode.GetLayouts or function() return { layouts = {}, activeLayout = 1 } end
+        _G.C_EditMode.SetActiveLayout = function(i) set = i end
+        C.RestoreLayout = function() return nil end
+        C.ActiveLayoutName = function() return "XYZ", 3 end
+        local left = C.LeaveLayout()
+        check("a layout of the player's own is left alone", left == false and set == nil)
+        C.ActiveLayoutName = function() return "MyUI Wide", 3 end
+        C.LeaveLayout()
+        check("  MyUI's, with the bars off, gives way to Blizzard's", set == 1, set)
+        C.ActiveLayoutName, C.RestoreLayout, _G.C_EditMode.SetActiveLayout = name, give, wasSet
+    end
     check("the history opens", ns.Center.Open() ~= false and ns.Center.IsOpen())
     if light then
         S.Set("group", true)

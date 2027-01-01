@@ -3491,6 +3491,22 @@ do
         for _, l in ipairs(mock.layouts.layouts) do if l.layoutName == "MyUI" then n = n + 1 end end
         return n == 1 and ns.db.clear.prevLayout == "XYZ - Ultra", n
     end)())
+    check("the layout hides Blizzard's bars only while MyUI draws one", (function()
+        local E = _G.Enum
+        local function Bar()
+            local l = { systems = { { system = E.EditModeSystem.ActionBar,
+                        settings = { { setting = E.EditModeActionBarSetting.VisibleSetting, value = 3 } } } } }
+            Clear.BarsInCombat(l)
+            return l.systems[1].settings[1].value
+        end
+        local on = Bar()
+        ns.db.switches = ns.db.switches or {}
+        local was = ns.db.switches.bars
+        ns.db.switches.bars = false
+        local off = Bar()
+        ns.db.switches.bars = was
+        return on == E.ActionBarVisibleSetting.Hidden and off == E.ActionBarVisibleSetting.Always
+    end)())
     check("applying again with nothing to change never calls C_EditMode (no taint)", (function()
         mock.editMode.saved = nil
         local n = Clear.ApplyLayout()
@@ -5584,9 +5600,13 @@ do
     check("/myui features opens a panel", F.IsOpen())
     check("  one row per switch, every one on", #F.panel.rows == #S.LIST and (function()
         for _, r in ipairs(F.panel.rows) do
-            if r.state:GetText() ~= "on" then return false end
+            if r.state:GetText() ~= (r.switch.tucks and "hidden" or "on") then return false end
         end
         return true
+    end)())
+    check("  one that only puts Blizzard's away says hidden and shown", (function()
+        local s = S.BY_KEY.meter
+        return F.Word(s, true) == "hidden" and F.Word(s, false) == "shown" and F.Word(S.BY_KEY.minimap, true) == "on"
     end)())
     local quests, bars
     for _, r in ipairs(F.panel.rows) do

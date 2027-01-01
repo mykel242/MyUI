@@ -401,8 +401,24 @@ end
 
 function Map.OnLogin()
     if ns.Switches and not ns.Switches.On("minimap") then return end
+    Map.Enable()
+end
+
+--- Its switch, at login and turned on later. 2027-01-01 (Mykel, a new
+-- install): "I clicked it on in the feature and that just hid the default
+-- map" -- the panel used to be built at login only. show: turned on just now,
+-- so the map comes up in the minimap's place, pinned: on gives you a map.
+function Map.Enable(show)
     Map.enabled = true
     Map.Build()
+    if show then
+        Map.summon:SetPinned(true)
+        Map.summon:Open()
+    end
+    if Map.driver then
+        for _, e in ipairs(Map.AREA_EVENTS) do Map.driver:RegisterEvent(e) end
+        return
+    end
     -- 2027-01-01 (Mykel, in an instance): blips and no ground again. Redraw
     -- used to run only as the map opened, so one left open kept whatever the
     -- last place had drawn. Every new area asks again, and once more after a
@@ -412,6 +428,13 @@ function Map.OnLogin()
     for _, e in ipairs(Map.AREA_EVENTS) do driver:RegisterEvent(e) end
     driver:SetScript("OnEvent", Map.NewArea)
     Map.driver = driver
+end
+
+--- Switched off: the minimap goes home before Blizzard has it back.
+function Map.Disable()
+    Map.enabled = false
+    if Map.driver then Map.driver:UnregisterAllEvents() end
+    if Map.open then Map.summon:Close("asked") end
 end
 
 Map.AREA_EVENTS = { "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }

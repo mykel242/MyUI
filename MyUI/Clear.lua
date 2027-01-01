@@ -615,7 +615,10 @@ function Clear.BarsInCombat(layout)
                 if st.setting == bar.VisibleSetting then
                     -- Phase 4 play (Mykel): hidden always. The Cooldown
                     -- Manager carries cooldowns in combat; keybinds work.
-                    st.value = E.ActionBarVisibleSetting.Hidden
+                    -- Only while MyUI draws a bar: with that switch off and
+                    -- the cooldowns on, this hid the player's only bars.
+                    st.value = (not ns.Switches or ns.Switches.On("bars")) and E.ActionBarVisibleSetting.Hidden
+                               or E.ActionBarVisibleSetting.Always
                     n = n + 1
                 elseif bar.AlwaysShowButtons and st.setting == bar.AlwaysShowButtons then
                     st.value = 0
@@ -1200,6 +1203,17 @@ function Clear.HintLayout(err)
     return true
 end
 
+--- Nothing of MyUI's is in the layout any more, but this spec still uses
+-- MyUI's, which hides every action bar: back to the one it had before, or to
+-- Blizzard's Modern. On any other layout, nothing is touched.
+function Clear.LeaveLayout()
+    if not (_G.C_EditMode and _G.C_EditMode.GetLayouts) then return false end
+    if not Clear.IsMyLayout((Clear.ActiveLayoutName())) then return false end
+    if not Clear.RestoreLayout() then C_EditMode.SetActiveLayout(1) end
+    ns.Print("|cffadb1b8Edit Mode is back on your own layout -- /reload once so Blizzard's frames start clean|r")
+    return true
+end
+
 --- Everything R3b clears. Adoption is alpha and happens now; the unit frames
 -- and the layout wait for combat to end.
 function Clear.Apply()
@@ -1207,7 +1221,10 @@ function Clear.Apply()
     local adopted = Clear.Adopt()
     Clear.Defer("units", Clear.HideUnits)
     -- Nothing of MyUI's in the layout: Edit Mode is left alone altogether.
-    if ns.Switches and not ns.Switches.WantsLayout() then return adopted end
+    if ns.Switches and not ns.Switches.WantsLayout() then
+        Clear.Defer("layout", Clear.LeaveLayout)
+        return adopted
+    end
     Clear.Defer("layout", function()
         -- MyUI's layout back first (Keep.lua), if another setup changed it
         -- on a spec that uses it. Once a login; a spec change asks again.
@@ -1260,9 +1277,14 @@ function Clear.OnLogin()
     -- after the resize settles).
     driver:RegisterEvent("DISPLAY_SIZE_CHANGED")
     driver:RegisterEvent("UI_SCALE_CHANGED")
+    driver:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")     -- a layout is per spec
     driver:SetScript("OnEvent", function(self, event)
         if event == "PLAYER_ENTERING_WORLD" then
             if Clear.Enabled() then Clear.Apply() end
+        elseif event == "PLAYER_SPECIALIZATION_CHANGED" then
+            if Clear.Enabled() and ns.Switches and not ns.Switches.WantsLayout() then
+                Clear.Defer("layout", Clear.LeaveLayout)
+            end
         elseif event == "DISPLAY_SIZE_CHANGED" or event == "UI_SCALE_CHANGED" then
             if not Clear.refitPending then
                 Clear.refitPending = true

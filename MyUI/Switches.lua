@@ -16,6 +16,9 @@ local ADDON, ns = ...
 local Switches = {}
 ns.Switches = Switches
 
+-- tucks: MyUI draws nothing of its own there, it only puts Blizzard's away.
+-- The features panel says "hidden" and "shown" for those, not "on" and "off".
+--
 -- In the order /myui override lists them. Your pet peeves first.
 Switches.LIST = {
     -- The toasts themselves: off, nothing is announced and no source listens.
@@ -27,17 +30,17 @@ Switches.LIST = {
     -- 2026-11-26 (Mykel, Charon): "chat and social should be separated -
     -- chat is a bigger lift to get right but social is very useful already".
     { key = "social", label = "Who's online", mine = "friends and guild online, on a key; a toast as they come on" },
-    { key = "minimap", yields = { "SexyMap", "BasicMinimap", "ElvUI" }, label = "Minimap", mine = "out of the corner; the map on a key",
+    { key = "minimap", yields = { "SexyMap", "BasicMinimap", "ElvUI" }, label = "Minimap", mine = "the map in a panel you can close, pin and call on a key",
       frames = { "Minimap", "MinimapMap" } },
-    { key = "buffs", yields = { "ElvUI" }, label = "Buffs and debuffs", mine = "buffs on peek; debuffs beside the bar",
+    { key = "buffs", yields = { "ElvUI" }, label = "Buffs and debuffs", tucks = true, mine = "hidden until you peek; debuffs beside the bar",
       frames = { "Buffs", "Debuffs" } },
     { key = "castbar", yields = { "Quartz", "ElvUI" }, label = "Cast bar", mine = "shown only while casting",
       frames = { "CastBar" } },
     { key = "cooldowns", label = "Cooldown Manager", mine = "beside the bar, with it",
       frames = { "WingCooldowns", "WingUtility", "WingBuffs" } },
-    { key = "menu", yields = { "Bagnon", "AdiBags", "Baganator", "ElvUI" }, label = "Menu and bags", mine = "on peek",
+    { key = "menu", yields = { "Bagnon", "AdiBags", "Baganator", "ElvUI" }, label = "Menu and bags", tucks = true, mine = "hidden until you peek",
       frames = { "MicroMenu", "Bags" } },
-    { key = "meter", yields = { "Details", "Skada", "Recount" }, label = "Damage meter", mine = "on peek",
+    { key = "meter", yields = { "Details", "Skada", "Recount" }, label = "Damage meter", tucks = true, mine = "hidden until you peek",
       frames = { "DamageMeter" } },
     { key = "bars", yields = { "Bartender4", "Dominos", "ElvUI" }, label = "Action bars", mine = "MyUI's bar: one row, pages on modifiers",
       frames = { "MainBar", "StanceBar" }, reload = true },
@@ -174,6 +177,7 @@ function Switches.Set(key, on)
     -- Stored only when it differs from the default (standing down included).
     if on == Switches.Default(key) then DB()[key] = nil else DB()[key] = on end
     if s.reload then return s, true end
+    if key == "minimap" and not on and ns.Map then ns.Map.Disable() end
     -- Giving a frame back always works; taking it again only while
     -- clearing is on (/myui restore turns it all off).
     local C = ns.Clear
@@ -184,6 +188,7 @@ function Switches.Set(key, on)
             C.AdoptOne(name)
         end
     end
+    if key == "minimap" and on and ns.Map then ns.Map.Enable(true) end
     if key == "social" and ns.Social then
         if on then ns.Social.Enable() else ns.Social.Disable() end
     end

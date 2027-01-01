@@ -48,6 +48,10 @@ for _, p in ipairs({ { "map", "Map", "right" }, { "quests", "Quests", "right" },
                                         places = p[3] == "left" and { l, r } or { r, l } }
 end
 
+-- Someone new has the features panel on the right, under the minimap, where
+-- the quest tracker was; the left is Blizzard's party frames and meter.
+Places.NEW = { features = "right" }
+
 Places.BY_KEY = {}
 for _, part in ipairs(Places.PARTS) do Places.BY_KEY[part.key] = part end
 
@@ -77,6 +81,9 @@ function Places.Of(key)
     if not part then return nil end
     local s = Store()
     local chosen = s and s[key] and Find(part, s[key])
+    if not chosen and Places.NEW[key] and ns.db and ns.db.start == "light" then
+        chosen = Find(part, Places.NEW[key])
+    end
     return (chosen or part.places[1]).key
 end
 
