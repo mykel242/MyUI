@@ -599,7 +599,11 @@ function Sources.OnFriendOnline(id, companion)
         end
     end
     local a = API("C_BattleNet.GetAccountInfoByID", id)
-    if type(a) == "table" then ns.Social.CameOnline(a.accountName) end
+    if type(a) == "table" then 
+        -- With the popup's own sound (Mykel, 2027-01-01). Only these: nothing
+        -- of Blizzard's was silenced for guild mates.
+        ns.Social.CameOnline(a.accountName, "UI_BNET_TOAST")
+    end
 end
 
 --- Copper as "12g 30s 5c", the empty parts left out.

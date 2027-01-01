@@ -214,7 +214,12 @@ if said then
     local cvars = {}
     _G.C_CVar = _G.C_CVar or {}
     _G.C_CVar.GetCVar = function(n) return cvars[n] or "1" end
+    local played = {}
+    _G.SOUNDKIT = { UI_BNET_TOAST = 18019 }
+    _G.PlaySound = function(id) played[#played + 1] = id end
     local function Online(...)
+        ns.Toast.Clear()
+        played = {}
         ns.Log.Clear()
         All("BN_FRIEND_ACCOUNT_ONLINE", ...)
         mock.advance(ns, 3, 12)
@@ -223,6 +228,12 @@ if said then
     end
     local n, name = Online(7, false)
     check("a friend online is one card", n == 1 and name == "Online: Testfriend", name)
+    check("  with the popup's sound, once", #played == 1 and played[1] == 18019, #played)
+    ns.Toast.Clear()
+    played = {}
+    ns.Social.CameOnline("Guildmate")
+    mock.advance(ns, 3, 12)
+    check("  a guild mate's card is silent", #played == 0 and #ns.Toast.live == 1, #played)
     check("  not for the phone app, nor without their data", Online(7, true) == 0 and Online(8, false) == 0)
     cvars.showToastOnline = "0"
     check("  Blizzard's popup turned off is respected, unless Who's online is on",

@@ -95,7 +95,8 @@ end
 Social.pending = {}
 
 function Social.Flush()
-    local names = Social.pending
+    local names, sound = Social.pending, Social.sound
+    Social.sound = nil
     Social.pending = {}
     Social.gathering = false
     if #names == 0 then return nil end
@@ -103,13 +104,15 @@ function Social.Flush()
     for i = 1, math.min(#names, Social.NAMES) do shown[i] = names[i] end
     local text = "Online: " .. table.concat(shown, ", ")
     if #names > Social.NAMES then text = text .. (" +%d"):format(#names - Social.NAMES) end
-    ns.Toast.Add("violet", text, 1, nil, { label = "Online" })
+    ns.Toast.Add("violet", text, 1, nil, { label = "Online", sound = sound })
     return text
 end
 
 --- Someone came online. Secret names are not spelled (they cannot be
 -- joined into a string); they still count.
-function Social.CameOnline(name)
+-- sound: a SOUNDKIT name for the card they end up on.
+function Social.CameOnline(name, sound)
+    Social.sound = sound or Social.sound
     if ns.Compat.IsSecret(name) or type(name) ~= "string" then name = "someone" end
     Social.pending[#Social.pending + 1] = Short(name)
     if not Social.gathering then
@@ -359,7 +362,7 @@ end
 
 function Social.Disable()
     if Social.driver then Social.driver:UnregisterAllEvents() end
-    Social.pending = {}
+    Social.pending, Social.sound = {}, nil
     if Social.open then Social.summon:Close("asked") end
 end
 

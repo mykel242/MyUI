@@ -933,6 +933,6 @@ money, rolls won and quests turned in are off while MyUI's notifications are on;
 MyUI says them, money included. The rest (achievements, mounts, pets, toys, recipes, dungeon
 rewards) stay Blizzard's; an achievement is also written in the history.
 
-**Battle.net (`Sources.QuietFriends`).** "Friend is online" is MyUI's card, part of Notifications
+**Battle.net (`Sources.QuietFriends`).** "Friend is online" is MyUI's card with the popup's sound, part of Notifications
 and so independent of Who's online, which adds guild mates and character friends. Friend requests,
 invitations, broadcasts and "offline" stay in Blizzard's popup.

@@ -258,6 +258,7 @@ function Toast.Add(kind, name, count, sub, look)
         kind = kind, name = name or kind, count = tonumber(count) or 1,
         sub = sub, at = ns.Reveal.Now(),
         icon = look and look.icon, label = look and look.label,
+        sound = look and look.sound,
     }
     -- The record first, unconditionally.
     if ns.Log and ns.Log.Add then
@@ -284,7 +285,14 @@ function Toast.Bump(item, count)
     return item
 end
 
+--- A card's sound, as it appears (a SOUNDKIT name; most cards are silent).
+local function Play(item)
+    local id = item.sound and type(_G.SOUNDKIT) == "table" and _G.SOUNDKIT[item.sound]
+    if id and type(_G.PlaySound) == "function" then pcall(_G.PlaySound, id) end
+end
+
 local function Show(f, item)
+    Play(item)
     table.insert(Toast.live, 1, item)
     f.item = item
     item.shown = ns.Reveal.Now()
