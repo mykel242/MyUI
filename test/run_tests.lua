@@ -1294,7 +1294,7 @@ check("the source driver exists", sourceDriver ~= nil)
 -- design never asked for, this is what says so.
 check("every event SPEC 6 names is wired, and only those", (function()
     local want = {
-        "CHAT_MSG_LOOT", "LOOT_ITEM_ROLL_WON",
+        "CHAT_MSG_LOOT", "SHOW_LOOT_TOAST", "LOOT_ITEM_ROLL_WON",
         "QUEST_ACCEPTED", "QUEST_TURNED_IN",
         "CURRENCY_DISPLAY_UPDATE", "CHAT_MSG_COMBAT_FACTION_CHANGE",
         "ACHIEVEMENT_EARNED", "CHAT_MSG_WHISPER", "CHAT_MSG_BN_WHISPER",
@@ -1398,6 +1398,35 @@ do
         local c = Loot(2007, 3, 0, false)
         return a == 0 and al == 1 and b == 0 and bl == 1 and c == 1
     end)())
+    check("Blizzard's alert for a currency MyUI just showed adds nothing", (function()
+        _G.C_Item.GetItemInfoInstant = nil
+        Feed.Clear()
+        ns.Log.Clear()
+        local link = "|cff0070dd|Hcurrency:3310:20|h[Coffer Key Shards]|h|r"
+        ns.Toast.Add("green", "Coffer Key Shards", 20)
+        sourceDriver:Fire("SHOW_LOOT_TOAST", "currency", link, 20, 0, 0, true)
+        mock.advance(ns, 1, 4)
+        local one = #ns.Toast.live == 1 and ns.Log.Count("green") == 1
+        -- Its card gone, gained again inside the stream: logged, and a card.
+        ns.Toast.Clear()
+        sourceDriver:Fire("SHOW_LOOT_TOAST", "currency", link, 15, 0, 0, true)
+        mock.advance(ns, 1, 4)
+        return one and #ns.Toast.live == 1 and ns.Toast.live[1].count == 15 and ns.Log.Count("green") == 1
+    end)())
+    check("  one nothing else said is said and written down", (function()
+        Feed.Clear()
+        ns.Log.Clear()
+        sourceDriver:Fire("SHOW_LOOT_TOAST", "currency", "|Hcurrency:9:1|h[Odd Marks]|h", 3, 0, 0, true)
+        sourceDriver:Fire("SHOW_LOOT_TOAST", "currency", "|Hcurrency:8:1|h[Their Marks]|h", 3, 0, 0, false)
+        mock.advance(ns, 1, 4)
+        return #Feed.items == 1 and Feed.items[1].name == "Odd Marks" and ns.Log.Count("green") == 1
+    end)())
+    check("  money, which only comes this way", (function()
+        Feed.Clear()
+        sourceDriver:Fire("SHOW_LOOT_TOAST", "money", nil, 123005)
+        return #Feed.items == 1 and Feed.items[1].name == "12g 30s 5c" and Feed.items[1].label == "Money"
+    end)())
+    Feed.Clear()
     run("loot white")
     check("  white: everything but grey speaks", (function()
         return Loot(2008, 1, 0, false) == 1 and Loot(2009, 0, 0, false) == 0

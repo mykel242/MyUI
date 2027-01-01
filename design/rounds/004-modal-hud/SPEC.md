@@ -927,3 +927,8 @@ the cursor, brings the bar back on top.
 Blizzard's Battle.net toast (friend online, and the like) and alert toasts are old, bordered and
 blurry beside MyUI's. They go through MyUI's toasts where the event is one MyUI already shows,
 and are quieted otherwise. Never a fourteenth colour.
+
+**Built for alerts (2027-01-01, `Sources.QuietBlizzard`).** Blizzard's alerts for loot, currency,
+money, rolls won, achievements and quests turned in are off while MyUI's notifications are on;
+MyUI says them, money included. The rest (mounts, pets, toys, recipes, dungeon rewards) stay
+Blizzard's. The Battle.net toast is not done yet.

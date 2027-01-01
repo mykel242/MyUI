@@ -81,6 +81,11 @@ for name in pairs(covers) do
     end
 end
 
+-- Blizzard's alerts: quieted for the events MyUI says itself, and only then.
+_G.AlertFrame = mock.frame({ name = "AlertFrame", parent = _G.UIParent, shown = true })
+local quiet = {}
+_G.AlertFrame.UnregisterEvent = function(_, e) quiet[#quiet + 1] = e end
+
 local off = {}
 if case == "all-off" then
     for _, s in ipairs(S.LIST) do off[s.key] = false end
@@ -188,6 +193,9 @@ else
         check("control: the others still are", touched > 5 and drawn, touched)
     end
 end
+local said = S.On("toasts")
+check(said and "Blizzard's duplicate alerts are quiet" or "Blizzard's alerts are left alone",
+      (#quiet > 0) == said, #quiet)
 -- Nothing in the login may have failed along the way.
 local out = ns.GetOutput and ns.GetOutput() or ""
 check("nothing failed to start", not out:find("failed to start", 1, true), out:match("[^\n]*failed to start[^\n]*"))

@@ -550,7 +550,95 @@ end
 -- elseifs so a test can assert every event in the spec is registered and no
 -- event outside it is.
 
+-- ---------------------------------------------------------------------------
+-- Blizzard's own alerts (SPEC 6 amendment)
+-- ---------------------------------------------------------------------------
+-- 2027-01-01 (Mykel: "I also get this random blizzard toast sometimes" --
+-- "You received 20 Coffer Key Shards", over the unit stack, beside MyUI's
+-- own). AlertFrame stops hearing the events MyUI says itself; every other
+-- alert (mounts, pets, toys, recipes, dungeon rewards ...) is left alone.
+-- UnregisterEvent is the client's own function: nothing of Blizzard's runs
+-- changed. Events as of AlertFrames.lua, 12.1.7.71586.
+Sources.QUIETED = { "SHOW_LOOT_TOAST", "LOOT_ITEM_ROLL_WON", "ACHIEVEMENT_EARNED", "QUEST_TURNED_IN" }
+
+function Sources.QuietBlizzard()
+    local f = _G.AlertFrame
+    if type(f) ~= "table" or type(f.UnregisterEvent) ~= "function" then return 0 end
+    for _, event in ipairs(Sources.QUIETED) do f:UnregisterEvent(event) end
+    return #Sources.QUIETED
+end
+
+--- Copper as "12g 30s 5c", the empty parts left out.
+function Sources.Money(copper)
+    local out = {}
+    for _, p in ipairs({ { 10000, "g" }, { 100, "s" }, { 1, "c" } }) do
+        local n = math.floor(copper / p[1])
+        copper = copper - n * p[1]
+        if n > 0 then out[#out + 1] = n .. p[2] end
+    end
+    return table.concat(out, " ")
+end
+
+-- Was this said (written down) in the last few seconds? Is a card of it up, or
+-- in line for one?
+local function JustLogged(name)
+    local Log = ns.Log
+    for i = 1, math.min(30, Log and Log.db and #Log.db.entries or 0) do
+        local e = Log.db.entries[i]
+        if e.name == name and Log.Now() - e.at <= 4 then return true end
+    end
+    return false
+end
+local function OnScreen(name)
+    for _, list in ipairs({ ns.Toast.live, ns.Toast.waiting }) do
+        for _, item in ipairs(list) do if item.name == name then return true end end
+    end
+    return false
+end
+
+Sources.TOAST_WAIT = 0.5
+
+--- What Blizzard would have made an alert of. Money only ever comes this way.
+-- The rest has an event of its own (chat's loot line, the currency's change),
+-- in no promised order: so a moment later, whatever those did not say is said
+-- here. A currency gained again within a stream is written down without a
+-- card; one Blizzard finds worth an alert gets its card all the same.
+function Sources.OnLootToast(what, link, quantity, _, _, personal)
+    if ns.Compat.IsSecret(what) or ns.Compat.IsSecret(link) or ns.Compat.IsSecret(quantity) then return end
+    quantity = tonumber(quantity) or 1
+    if what == "money" then
+        local text = quantity > 0 and Sources.Money(quantity) or nil
+        if text then ns.Toast.Add("green", text, 1, nil, { label = "Money" }) end
+        return
+    end
+    C_Timer.After(Sources.TOAST_WAIT, function()
+        if what == "item" then
+            local id, name, count = Sources.ParseLoot(link)
+            if name and not JustLogged(name) and Sources.LootVerdict(id) == "speak" then
+                ns.Toast.Add("blue", name, math.max(quantity, count or 1), nil, Sources.ItemLook(id))
+            end
+            return
+        end
+        local name, look
+        if what == "honor" then
+            name = type(_G.HONOR) == "string" and _G.HONOR or "Honor"
+        elseif what == "currency" and personal and type(link) == "string" then
+            name = link:match("|h%[(.-)%]|h")
+            local info = API("C_CurrencyInfo.GetCurrencyInfo", tonumber(link:match("currency:(%d+)")))
+            look = { icon = type(info) == "table" and info.iconFileID or nil }
+        end
+        if not name or OnScreen(name) then return end
+        if JustLogged(name) then
+            ns.Toast.Speak({ kind = "green", name = name, count = quantity, at = ns.Reveal.Now(),
+                             icon = look and look.icon })
+        else
+            ns.Toast.Add("green", name, quantity, nil, look)
+        end
+    end)
+end
+
 Sources.EVENTS = {
+    SHOW_LOOT_TOAST = function(...) Sources.OnLootToast(...) end,
     -- blue
     CHAT_MSG_LOOT = function(text, _, _, _, _, _, _, _, _, _, _, guid)
         OnLoot(text, guid)
@@ -631,6 +719,9 @@ function Sources.OnLogin()
     if not ns.Extras() then
         return
     end
+    -- Only now: with the extras off MyUI does not say these, and Blizzard's
+    -- stay.
+    Sources.QuietBlizzard()
 
     -- The three latches are conditions rather than events, and a condition can
     -- already be true at login. Evaluating them here means a bag that was
