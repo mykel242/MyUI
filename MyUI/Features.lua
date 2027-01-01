@@ -126,7 +126,7 @@ function Features.Hint()
     if n > 0 then
         return ("%d change%s wait%s for a reload"):format(n, n == 1 and "" or "s", n == 1 and "s" or "")
     end
-    return "click a feature: on is MyUI's, off is Blizzard's"
+    return "on: MyUI's. off or shown: Blizzard's"
 end
 
 function Features.Build()

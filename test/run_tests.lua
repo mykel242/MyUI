@@ -5620,6 +5620,13 @@ do
         local s = S.BY_KEY.meter
         return F.Word(s, true) == "hidden" and F.Word(s, false) == "shown" and F.Word(S.BY_KEY.minimap, true) == "on"
     end)())
+    check("  those come after the ones MyUI replaces", (function()
+        local seen = {}
+        for _, x in ipairs(S.LIST) do
+            if x.tucks then seen[#seen + 1] = x.key elseif #seen > 0 then return false, x.key end
+        end
+        return table.concat(seen, " ") == "buffs castbar cooldowns menu meter", table.concat(seen, " ")
+    end)())
     local quests, bars
     for _, r in ipairs(F.panel.rows) do
         if r.switch.key == "quests" then quests = r end
