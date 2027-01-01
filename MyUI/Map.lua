@@ -250,6 +250,12 @@ local function Size()
     return U(Map.WIDTH - 2 * ns.Summon.PAD)
 end
 
+local function WhereText(frame, size)
+    local t = ns.Frames.Text(frame, 10, "textDim", "RIGHT")
+    t:SetPoint("RIGHT", size, "LEFT", -U(6), 0)
+    return t
+end
+
 function Map.Build()
     if panel then return panel end
     local S = ns.Summon
@@ -259,8 +265,7 @@ function Map.Build()
     local d = S.DOCK.right
     panel:SetPoint(d.point, UIParent, d.point, U(d.x), U(d.y))
     local header = S.Chrome(panel, "Map")
-    panel.where = ns.Frames.Text(panel, 10, "textDim", "RIGHT")
-    panel.where:SetPoint("RIGHT", header.size, "LEFT", -U(6), 0)
+    panel.where = WhereText(panel, header.size)
     panel.area = CreateFrame("Frame", nil, panel)
     panel.area:SetSize(Size(), Size())
     panel.area:SetPoint("TOP", panel, "TOP", 0, -S.Top(false))
@@ -268,7 +273,7 @@ function Map.Build()
     panel:Hide()
     Map.panel = panel
     Map.summon = S.Attach({
-        key = "map", title = "Map", summary = function() return Map.Summary() end, frame = panel, header = header, dock = "right", order = 0,
+        key = "map", title = "Map", paintBar = function(bar) Map.PaintBar(bar) end, frame = panel, header = header, dock = "right", order = 0,
         show = function() return Map.Show() end,
         hide = function() Map.Hide() end,
         -- A minimap that changed size has no ground until it is redrawn.
@@ -278,26 +283,32 @@ function Map.Build()
     return panel
 end
 
---- What its bar says, folded: where you are, and mail, whose mark is on the
--- minimap and goes with it.
-function Map.Summary()
-    local zone = Map.Where()
-    if type(zone) ~= "string" or ns.Compat.IsSecret(zone) then zone = "" end
-    if API("HasNewMail") == true then return zone ~= "" and ("mail, " .. zone) or "mail", "notifAmber" end
-    return zone
+local function Header(title, where, more)
+    local zone, coords = Map.Where()
+    title:SetText((zone ~= "" and zone or "Map") .. (more or ""))
+    where:SetText(coords or "")
+    -- A long zone name ends in dots before it reaches the place.
+    local w = coords and where.GetStringWidth and where:GetStringWidth() or 0
+    if type(w) ~= "number" or ns.Compat.IsSecret(w) then w = 0 end
+    title:SetWordWrap(false)
+    title:SetWidth(math.max(U(40), Size() - w - U(Map.HEADER_RIGHT)))
 end
 
 function Map.Paint()
-    if not panel then return end
-    local zone, coords = Map.Where()
-    panel.__header.title:SetText(zone ~= "" and zone or "Map")
-    panel.where:SetText(coords or "")
-    -- A long zone name ends in dots before it reaches the place.
-    local w = coords and panel.where.GetStringWidth and panel.where:GetStringWidth() or 0
-    if type(w) ~= "number" or ns.Compat.IsSecret(w) then w = 0 end
-    local title = panel.__header.title
-    title:SetWordWrap(false)
-    title:SetWidth(math.max(U(40), Size() - w - U(Map.HEADER_RIGHT)))
+    if panel then Header(panel.__header.title, panel.where) end
+end
+
+--- Folded, the map is its own header (Mykel, 2027-01-01: "the map can always
+-- show the same header"). Mail is said there: its mark is on the minimap.
+function Map.PaintBar(bar)
+    bar.where = bar.where or WhereText(bar, bar.size)
+    Header(bar.title, bar.where, API("HasNewMail") == true and " \194\183 mail" or nil)
+    if Map.barTick then return end
+    Map.barTick = true
+    C_Timer.After(Map.TICK, function()
+        Map.barTick = nil
+        ns.Summon.PaintBar(Map.summon)       -- nothing unless still folded
+    end)
 end
 
 --- Charon (2026-11-26): "our minimap is blank" -- blips, no ground. The

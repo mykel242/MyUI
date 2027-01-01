@@ -5232,7 +5232,7 @@ do
         M.Build()
         if M.summon:Open() then
             M.summon:Fold()
-            check("the map folds, its minimap put away", M.open == false and M.summon.open and M.summon.bar.title:GetText() == "Map")
+            check("the map folds, its minimap put away", M.open == false and M.summon.open and M.summon.bar:IsShown())
             M.Toggle()
             check("  and opens again on its key", M.open == true and not M.summon.folded)
             M.summon:Close("asked")
@@ -5242,11 +5242,24 @@ do
             local wasMail, wasZone = _G.HasNewMail, _G.GetMinimapZoneText
             _G.GetMinimapZoneText = function() return "Testville" end
             _G.HasNewMail = function() return false end
-            local plain = M.Summary()
+            local wasMM = _G.Minimap
+            _G.Minimap = _G.Minimap or mock.frame({ name = "Minimap", shown = true })
+            M.summon:Open()
+            local h, open = M.panel.__header, {}
+            for _, k in ipairs({ "title", "size", "pin", "fold", "close" }) do open[k] = select(4, h[k]:GetPoint(1)) end
+            M.summon:Fold()
+            local bar, same = M.summon.bar, true
+            for k, x in pairs(open) do same = same and bar[k]:IsShown() == h[k]:IsShown() and select(4, bar[k]:GetPoint(1)) == x end
+            check("folded, the map is its own header: the zone, the place, the same buttons in the same spots",
+                  same and bar.title:GetText() == "Testville" and bar.where:GetText() == M.panel.where:GetText()
+                  and bar.size.text:GetText() == h.size.text:GetText())
             _G.HasNewMail = function() return true end
-            local mail, hue = M.Summary()
-            check("the map's bar says where you are, and that there is mail", plain == "Testville"
-                  and mail == "mail, Testville" and hue == "notifAmber", mail)
+            mock.advance(ns, M.TICK * 2, 4)
+            check("  kept current, and it tells of mail", bar.title:GetText() == "Testville \194\183 mail", bar.title:GetText())
+            bar.fold:Click()
+            check("  its dash opens the map again", M.open == true)
+            M.summon:Close("asked")
+            _G.Minimap = wasMM
             _G.HasNewMail, _G.GetMinimapZoneText = wasMail, wasZone
             local wasQ, wasW, wasT = mock.quests, mock.watched, mock.superTracked
             mock.quests = { { id = 901, title = "Dig", objectives = { { text = "", numFulfilled = 1, numRequired = 4 } } },

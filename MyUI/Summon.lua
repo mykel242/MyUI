@@ -508,6 +508,7 @@ function Summon.Resize(c)
     if c.bar then
         c.bar:SetScale(k)   -- lint:allow R3 a constant from Summon.SIZES, never a unit value
         for _, line in ipairs(c.bar.__lines or {}) do line:SetHeight(Scale.Hairline() / k) end
+        if c.bar.size then c.bar.size.text:SetText(size:sub(1, 1):upper()) end
     end
     if c.header and c.header.size then c.header.size.text:SetText(size:sub(1, 1):upper()) end
 end
@@ -849,10 +850,24 @@ end
 Summon.BAR_SAYS    = 88       -- where what it says starts
 Summon.BAR_BUTTONS = 76       -- what the buttons take at the right
 
+-- A panel whose header says enough (spec.paintBar: the map's) keeps that very
+-- header, buttons and all, where it was.
+local function HeaderBar(c, bar)
+    local h = Summon.Chrome(bar, c.title)
+    h.under:Hide()
+    bar.title, bar.size, bar.pin, bar.close, bar.fold = h.title, h.size, h.pin, h.close, h.fold
+    bar.size:Show()
+    bar.size:SetScript("OnClick", function() Summon.SetSize(c.key) end)
+    bar.fold:Show()
+    bar.fold:SetScript("OnClick", function() c:Unfold() end)
+    bar.Buttons = function() end
+end
+
 local function BuildBar(c)
     local bar = CreateFrame("Button", nil, UIParent)
     Summon.Depth(bar)
     bar:SetSize(U(Summon.WIDTH), U(Summon.HEADER_H))
+    if c.paintBar then HeaderBar(c, bar) else
     Summon.Surface(bar)
     bar.title = ns.Frames.Text(bar, 10, "textDim", "LEFT")
     bar.title:SetPoint("LEFT", bar, "LEFT", U(Summon.PAD), 0)
@@ -876,6 +891,7 @@ local function BuildBar(c)
     bar:SetScript("OnHide", function() bar.Buttons(false) end)
     bar.close:HookScript("OnLeave", Leave)
     bar.pin:HookScript("OnLeave", Leave)
+    end
     ns.Frames.HoverEdge(bar, 0)
     bar:SetScript("OnClick", function() c:Unfold() end)
     bar.pin:SetScript("OnClick", function() c:SetPinned(not c:IsPinned()) end)
@@ -893,6 +909,7 @@ end
 --- Write a folded panel's bar. Safe to call for any panel, at any time.
 function Summon.PaintBar(c)
     if not (c and c.open and c.folded and c.bar) then return false end
+    if c.paintBar then c.paintBar(c.bar) return true end
     -- What it says, and its colour: amber for something to do, dim for
     -- nothing new.
     local says, hue
@@ -1085,7 +1102,7 @@ function Summon.Attach(spec)
                 -- How it shares its column (Summon.Share); none: a fixed size.
                 rowH = spec.rowH, want = spec.want, prefer = spec.prefer, min = spec.min,
                 -- Folded (Summon.FrameOf), and the panel that never goes.
-                title = spec.title or spec.key, summary = spec.summary, home = spec.home, folded = false,
+                title = spec.title or spec.key, summary = spec.summary, paintBar = spec.paintBar, home = spec.home, folded = false,
                 scrolled = spec.scrolled,
                 chrome = spec.chrome, expanded = spec.expanded, resized = spec.resized,
                 -- Its alpha is the reveal engine's, under this name.

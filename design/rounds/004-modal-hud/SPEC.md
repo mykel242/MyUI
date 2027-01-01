@@ -851,7 +851,8 @@ away and brings it back 2 s after the fight, fading in over 0.8 s. Pinned (amber
 comes back after `/reload`, pinned or not.
 **Folded** (2027-01-01, Mykel: "collapsable versions of these panels"): the dash in a header, or a click on its title
 side, leaves a bar in the panel's place, in three columns, the same on every bar: its name; one thing worth knowing; and
-pin and × while the pointer is on it ("pinned" stays). Map: the zone, and mail. Quests: what is ready (amber), else the
+pin and × while the pointer is on it ("pinned" stays). The map keeps its own header instead: zone,
+coordinates and every button where they were ("· mail" when there is some). Quests: what is ready (amber), else the
 quest the arrow follows, else how many. Notifications: how many are new and the latest, else the latest, dim. Online:
 friends, guild. Chat: how many are new. MyUI: changes waiting for a reload (amber). A click anywhere opens it again. A folded panel comes back folded; its key opens the whole of it.
 **Home** ("features is really MyUI home and should never be fully offscreen"): the features panel, titled MyUI, folds
