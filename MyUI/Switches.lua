@@ -29,7 +29,7 @@ Switches.LIST = {
       frames = { "Chat", "ChatDock", "ChatButtons", "ChatSocial" }, reload = true },
     -- 2026-11-26 (Mykel, Charon): "chat and social should be separated -
     -- chat is a bigger lift to get right but social is very useful already".
-    { key = "social", label = "Who's online", mine = "friends and guild online, on a key; a toast as they come on" },
+    { key = "social", label = "Who's online", mine = "friends and guild; a toast as they come on" },
     { key = "minimap", yields = { "SexyMap", "BasicMinimap", "ElvUI" }, label = "Minimap", mine = "the map in a panel you can close, pin and call on a key",
       frames = { "Minimap", "MinimapMap" } },
     { key = "bars", yields = { "Bartender4", "Dominos", "ElvUI" }, label = "Action bars", mine = "MyUI's bar: one row, pages on modifiers",

@@ -61,6 +61,25 @@ function Features.Flip(key, on)
     return ns.Switches.On(key)
 end
 
+-- Each feature that is a panel, by its panel's key.
+Features.PANELS = { quests = "quests", chat = "chat", social = "social", minimap = "map" }
+
+--- On, but its panel is closed: nothing of it is on screen (Mykel,
+-- 2027-01-01: "things are hidden but show as ON"). Returns the panel.
+function Features.Closed(key)
+    local c = Features.PANELS[key] and ns.Summon.all[Features.PANELS[key]]
+    if c and not c.open and ns.Switches.On(key) and not Features.Waiting(key) then return c end
+end
+
+--- A click on a row: a closed panel opens; else the switch flips.
+function Features.Click(key)
+    local c = Features.Closed(key)
+    if not c then return Features.Flip(key) end
+    c:Present()
+    Features.Refresh()
+    return true
+end
+
 --- Every switch at once.
 function Features.All(on)
     for _, s in ipairs(ns.Switches.LIST) do ns.Switches.Set(s.key, on) end
@@ -95,14 +114,15 @@ local function BuildRow(parent, index)
     row.name:SetWordWrap(false)
     row:RegisterForClicks("LeftButtonUp")
     row:SetScript("OnClick", function(self)
-        if self.switch then Features.Flip(self.switch.key) end
+        if self.switch then Features.Click(self.switch.key) end
     end)
     -- What the switch does, on the line under the rows, while pointed at.
     row:SetScript("OnEnter", function(self)
         if self.switch and panel then
             local on = ns.Switches.On(self.switch.key)
             local stood = ns.Switches.Standing()[self.switch.key]
-            panel.note:SetText(on and ("MyUI: " .. self.switch.mine)
+            panel.note:SetText(Features.Closed(self.switch.key) and "on, its panel is closed: click to open it"
+                               or on and ("MyUI: " .. self.switch.mine)
                                or (stood and (stood .. " does this; MyUI stands down") or "Blizzard's own"))
         end
     end)
@@ -117,6 +137,7 @@ end
 --- A switch's state in a word.
 function Features.Word(s, on)
     if s.tucks then return on and "hidden" or "shown" end
+    if Features.Closed(s.key) then return "closed" end
     return on and "on" or "off"
 end
 
@@ -203,7 +224,8 @@ function Features.Refresh()
         if stood and ns.db and ns.db.switches and ns.db.switches[s.key] ~= nil then stood = nil end
         row.state:SetText(Features.Word(s, on) .. (stood and (" \194\183 " .. stood) or "")
                           .. (waiting and " \194\183 reload" or ""))
-        row.state:SetTextColor(Palette.Get(waiting and "notifAmber" or (on and "textPrimary" or "textDim")))
+        row.state:SetTextColor(Palette.Get(waiting and "notifAmber"
+                               or (on and not Features.Closed(s.key) and "textPrimary" or "textDim")))
         row:EnableMouse(open)
         row:Show()
     end

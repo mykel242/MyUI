@@ -4694,6 +4694,39 @@ do
         local b = Q.Click(101, "LeftButton")
         return a == "tracked" and first and b == "untracked" and mock.superTracked == 0
     end)())
+    -- Mykel, 2027-01-01: "complete quests shows up in the default ui but not
+    -- our quests tracker".
+    do
+        local was = mock.watched
+        mock.watched = { 101 }
+        mock.quests[#mock.quests + 1] = { id = 190, title = "Word Gets Around", complete = true, auto = true, objectives = {} }
+        mock.questTitles[191] = "A New Errand"
+        local function RowOf(id)
+            Q.Refresh()
+            for _, r in ipairs(Q.rows) do if r.questID == id and r:IsShown() then return r end end
+        end
+        local r = RowOf(190)
+        check("a quest finished by a click is listed, tracked or not, and says so", r and r.status:GetText() == "finish")
+        local wasC = _G.InCombatLockdown
+        _G.InCombatLockdown = function() return true end
+        check("  not in a fight", Q.Click(190, "LeftButton") == "combat" and mock.questDialog == nil)
+        _G.InCombatLockdown = wasC
+        r:Click("LeftButton")
+        check("  a click opens its window, not the waypoint", mock.questDialog == "complete 190" and mock.superTracked == 0)
+        check("  an ordinary finished quest still only points the way", (function()
+            mock.quests[#mock.quests].auto = false
+            return Q.Click(190, "LeftButton") == "tracked" and Q.Click(190, "LeftButton") == "untracked"
+        end)())
+        _G.AddAutoQuestPopUp(191, "OFFER")
+        r = RowOf(191)
+        check("a quest Blizzard's tracker offers is listed", r and r.status:GetText() == "accept")
+        r:Click("LeftButton")
+        check("  a click opens it, and it is gone from the list", mock.questDialog == "offer 191" and RowOf(191) == nil)
+        mock.quests[#mock.quests] = nil
+        mock.questTitles[191] = nil
+        mock.watched = was
+        Q.Refresh()
+    end
     ns.Summon.driver:Fire("PLAYER_REGEN_DISABLED")
     check("combat puts it away", not Q.open and Registry.Get("QuestList").target == 0
           and Q.rows[1]:IsMouseEnabled() == false and Q.frame.__header.close:IsMouseEnabled() == false)
@@ -5612,13 +5645,14 @@ do
     check("/myui features opens a panel", F.IsOpen())
     check("  one row per switch, every one on", #F.panel.rows == #S.LIST and (function()
         for _, r in ipairs(F.panel.rows) do
-            if r.state:GetText() ~= (r.switch.tucks and "hidden" or "on") then return false end
+            local c = F.PANELS[r.switch.key] and ns.Summon.all[F.PANELS[r.switch.key]]
+            if r.state:GetText() ~= (r.switch.tucks and "hidden" or c and not c.open and "closed" or "on") then return false end
         end
         return true
     end)())
     check("  one that only puts Blizzard's away says hidden and shown", (function()
         local s = S.BY_KEY.meter
-        return F.Word(s, true) == "hidden" and F.Word(s, false) == "shown" and F.Word(S.BY_KEY.minimap, true) == "on"
+        return F.Word(s, true) == "hidden" and F.Word(s, false) == "shown" and F.Word(S.BY_KEY.bars, true) == "on"
     end)())
     check("  those come after the ones MyUI replaces", (function()
         local seen = {}
@@ -5632,6 +5666,7 @@ do
         if r.switch.key == "quests" then quests = r end
         if r.switch.key == "bars" then bars = r end
     end
+    if F.Closed("quests") then quests:Click() end
     quests:Click()
     check("a click flips one: off is Blizzard's", S.On("quests") == false and quests.state:GetText() == "off")
     check("  and one that applies at once waits for nothing", F.WaitingCount() == 0)

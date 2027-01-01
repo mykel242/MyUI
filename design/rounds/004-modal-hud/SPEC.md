@@ -781,7 +781,7 @@ at once; bars, unitframes and group (protected frames) on `/reload`. `/myui over
 **The features panel** (2026-11-26, Mykel: "an in game panel (styled like the others) with on/off
 switches for each feature so i can just click through many combinations"). `Features.lua`, a
 summoned panel docked left (MyUI → Show MyUI's features, `/myui features`): one row per switch,
-its name and `on` / `off`; a click flips it. Pointing at a row says what MyUI does there (or
+its name and `on` / `off`; a click flips it. On with its panel closed says `closed`: a click opens it. Pointing at a row says what MyUI does there (or
 "Blizzard's own"). A switch that applies on `/reload` says `reload` in amber until then, the title
 counts them, and the footer has `all on`, `all off` and `reload` (a click is a hardware event).
 Pinned, it comes back after the reload.
@@ -820,7 +820,8 @@ at 0; MyUI says what changes:
   listed"): one line per quest — its title and a hairline progress bar under it, filling from
   the screen edge. Counts are noise unless pinned: only the waypoint quest carries one (`18/20`
   for one counted objective, a percentage otherwise) and shows what is left of it; a quest ready
-  to turn in says `ready` in green. Order: the waypoint quest (amber), then ready, then the rest;
+  to turn in says `ready` in green; one finished by a click (Blizzard's "click to complete") says
+  `finish`, one the tracker offers says `accept`, both amber, and a click opens Blizzard's window. Order: the waypoint quest (amber), then ready, then the rest;
   eight at most, then "+N more", which opens the whole list ("fewer" closes it). Hover a quest:
   a card to its left with the whole title and every objective, done ones green. Left-click: waypoint arrow on it
   (again: off). Right-click: open it on the map (out of combat). Rows take clicks only while

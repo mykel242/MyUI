@@ -195,6 +195,22 @@ if case == "new" or case == "old" then
             check(p[1] .. " off closes its panel, on brings it up pinned", gone and Sm.all[p[2]].open
                   and Sm.all[p[2]]:IsPinned())
         end
+        -- "things are hidden but show as ON".
+        do
+            local F, c = ns.Features, Sm.all.social
+            local function Word()
+                for _, r in ipairs(F.panel.rows) do if r.switch.key == "social" then return r.state:GetText() end end
+            end
+            local up = Word()
+            c:Close("asked")
+            local closed = Word()
+            F.Click("social")
+            check("a feature whose panel is closed says closed, and a click opens it", up == "on" and closed == "closed"
+                  and c.open and S.On("social") and Word() == "on", tostring(up) .. " " .. tostring(closed))
+            F.Click("social")
+            check("  the next click turns it off", not S.On("social") and not c.open and Word() == "off")
+            F.Click("social")
+        end
         -- Mykel, 2027-01-01: on "just hid the default map".
         local M, mm = ns.Map, _G.Minimap
         local home = mm:GetParent()

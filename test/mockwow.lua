@@ -849,7 +849,11 @@ function M.install()
         GetNumQuestLogEntries = function() return #M.quests end,
         GetInfo = function(i)
             local q = M.quests[i]
-            return q and { questID = q.id, title = q.title, isHeader = q.header == true }
+            return q and { questID = q.id, title = q.title, isHeader = q.header == true,
+                           isAutoComplete = q.auto == true }
+        end,
+        GetLogIndexForQuestID = function(id)
+            for i, q in ipairs(M.quests) do if q.id == id then return i end end
         end,
         GetQuestObjectives = function(id) local q = quest(id); return q and q.objectives or {} end,
         IsComplete = function(id) local q = quest(id); return q ~= nil and q.complete == true end,
@@ -860,6 +864,17 @@ function M.install()
         GetNumWorldQuestWatches = function() return #M.watchedWorld end,
         GetQuestIDForWorldQuestWatchIndex = function(i) return M.watchedWorld[i] end,
     }
+    -- Blizzard's tracker popups: M.popups = { { id, "OFFER" | "COMPLETE" } };
+    -- M.questDialog: the last one opened.
+    M.popups, M.questDialog = {}, nil
+    _G.GetNumAutoQuestPopUps = function() return #M.popups end
+    _G.GetAutoQuestPopUp = function(i) local p = M.popups[i]; if p then return p[1], p[2] end end
+    _G.AddAutoQuestPopUp = function(id, kind) M.popups[#M.popups + 1] = { id, kind } return true end
+    _G.RemoveAutoQuestPopUp = function(id)
+        for i = #M.popups, 1, -1 do if M.popups[i][1] == id then table.remove(M.popups, i) end end
+    end
+    _G.ShowQuestComplete = function(id) M.questDialog = "complete " .. id end
+    _G.ShowQuestOffer = function(id) M.questDialog = "offer " .. id end
     M.watchedWorld = {}
     -- Tracked achievements: M.trackedAch = { id, ... }; M.achCriteria[id] =
     -- { { text, done, have, need } }.

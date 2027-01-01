@@ -55,6 +55,7 @@ function Quests.Read(questID)
     local q = { id = questID, objectives = {} }
     q.title = API("C_QuestLog.GetTitleForQuestID", questID) or ("Quest " .. tostring(questID))
     q.complete = (API("C_QuestLog.ReadyForTurnIn", questID) or API("C_QuestLog.IsComplete", questID)) == true
+    q.click = q.complete and Quests.IsAutoComplete(questID)
     local objs = API("C_QuestLog.GetQuestObjectives", questID)
     if type(objs) == "table" then
         for i, o in ipairs(objs) do
@@ -72,6 +73,38 @@ function Quests.Read(questID)
         end
     end
     return q
+end
+
+-- Some quests have nobody to go back to: Blizzard's tracker says "click to
+-- complete". Others are offered there. With the tracker put away the list has
+-- to do both (Mykel, 2027-01-01: found "by accident while toggling things").
+function Quests.IsAutoComplete(questID)
+    local i = API("C_QuestLog.GetLogIndexForQuestID", questID)
+    local info = i and API("C_QuestLog.GetInfo", i)
+    return type(info) == "table" and info.isAutoComplete == true
+end
+
+--- The quests Blizzard's tracker is offering.
+function Quests.Offers()
+    local out = {}
+    for i = 1, tonumber((API("GetNumAutoQuestPopUps"))) or 0 do
+        local id, kind = APIN("GetAutoQuestPopUp", i)
+        if type(id) == "number" and kind == "OFFER" then out[#out + 1] = id end
+    end
+    return out
+end
+
+--- Blizzard's own window for it: finish the quest, or take it.
+function Quests.Dialog(questID, offer)
+    if InCombatLockdown() then
+        ns.Print("the quest window waits until the fight is over")
+        return "combat"
+    end
+    API(offer and "ShowQuestOffer" or "ShowQuestComplete", questID)
+    API("RemoveAutoQuestPopUp", questID)
+    Quests.HideCard()
+    Quests.Refresh()
+    return offer and "offer" or "complete"
 end
 
 --- Every quest in the log (headers and hidden ones skipped), by id.
@@ -155,12 +188,13 @@ end
 -- you are, and tracked achievements.
 function Quests.Items()
     local items, seen = {}, {}
-    local function add(kind, id, info)
+    local function add(kind, id, offer)
         local key = kind == "achievement" and ("a" .. id) or id
         if seen[key] then return end
         seen[key] = true
-        items[#items + 1] = { kind = kind, id = id }
+        items[#items + 1] = { kind = kind, id = id, offer = offer }
     end
+    for _, id in ipairs(Quests.Offers()) do add("quest", id, true) end
     local info = {}
     local n = API("C_QuestLog.GetNumQuestLogEntries") or 0
     for i = 1, n do
@@ -178,7 +212,11 @@ function Quests.Items()
     end
     -- Events are here while you are: every area task in the log.
     for id, e in pairs(info) do
-        if e.isTask and not e.isHidden then add(Quests.Kind(id, e), id, e) end
+        if e.isTask and not e.isHidden then add(Quests.Kind(id, e), id)
+        -- To be finished from the list: there whether tracked or not.
+        elseif e.isAutoComplete and not e.isHidden and not e.isHeader and API("C_QuestLog.IsComplete", id) == true then
+            add(Quests.Kind(id, e), id)
+        end
     end
     if watched == 0 then
         local _, order = Quests.All()
@@ -240,7 +278,8 @@ function Quests.Scan()
                 end
             end
             if q.complete and not old.complete then
-                said[#said + 1] = ("%s -- ready to turn in"):format(q.title)
+                said[#said + 1] = (q.click and "%s -- done: finish it from your quest list"
+                                   or "%s -- ready to turn in"):format(q.title)
             end
         end
         snap[id] = Snap(q)
@@ -342,6 +381,7 @@ local function Row()
     r:SetScript("OnClick", function(self, button)
         if self.more then Quests.SetExpanded(not Quests.expanded)
         elseif self.achievementID then Quests.ClickAchievement(self.achievementID, button)
+        elseif self.line and self.line.offer then Quests.Dialog(self.questID, true)
         elseif self.questID then Quests.Click(self.questID, button) end
     end)
     r:SetScript("OnEnter", function(self) if self.line then Quests.ShowCard(self) end end)
@@ -465,7 +505,12 @@ function Quests.Lines()
         local line = { q = q, kind = item.kind, text = q.title, frac = frac, status = status,
                        questID = item.kind ~= "achievement" and id or nil,
                        achievementID = item.kind == "achievement" and id or nil }
-        if item.kind ~= "achievement" and id == tracked then
+        line.offer = item.offer
+        if item.offer then line.status = "accept" elseif q.click then line.status = "finish" end
+        if item.offer or q.click then
+            line.colour = "notifAmber"
+            ready[#ready + 1] = line
+        elseif item.kind ~= "achievement" and id == tracked then
             line.colour, line.pinned, line.expand = "notifAmber", true, not q.complete
             first[#first + 1] = line
         elseif q.complete then
@@ -549,10 +594,11 @@ local function Paint(r, l)
         r.text:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -U(3))
     end
     -- Only a pinned quest carries a count; the rest read across.
-    if l.pinned or (l.q and l.q.complete) then
+    local act = l.offer or (l.q and l.q.click)
+    if l.pinned or act or (l.q and l.q.complete) then
         r.text:SetPoint("TOPRIGHT", r.status, "TOPLEFT", -U(8), 0)
-        r.status:SetText(l.q.complete and "ready" or l.status)
-        r.status:SetTextColor(Palette.Get(l.q.complete and "notifGreen" or "textDim"))
+        r.status:SetText(l.q.complete and not act and "ready" or l.status)
+        r.status:SetTextColor(Palette.Get(act and "notifAmber" or l.q.complete and "notifGreen" or "textDim"))
         r.status:Show()
     else
         r.text:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, -U(3))
@@ -580,7 +626,7 @@ function Quests.Refresh()
         local r = RowAt(i)
         used = i
         Paint(r, l)
-        r.fill:SetColorTexture(Palette.Get(l.q.complete and "notifGreen" or (l.pinned and "notifAmber" or "fill")))
+        r.fill:SetColorTexture(Palette.Get(l.q.complete and not l.q.click and "notifGreen" or ((l.pinned or l.q.click) and "notifAmber" or "fill")))
         r.fill:SetWidth(math.max(Inner() * l.frac, 0.01))
         r.fill:Show()
         r.trough:Show()
@@ -646,7 +692,9 @@ function Quests.ShowCard(row)
     for _, o in ipairs(l.q.objectives) do
         Line(Quests.ObjectiveText(o, l.q.title), o.done and "notifGreen" or "textDim")
     end
-    if l.q.complete then Line("ready to turn in", "notifGreen") end
+    if l.offer then Line("a new quest: click to read it", "notifAmber")
+    elseif l.q.click then Line("done: click to finish it", "notifAmber")
+    elseif l.q.complete then Line("ready to turn in", "notifGreen") end
     for i = n + 1, Quests.CARD_LINES do card.lines[i]:Hide() end
     local th = (title.GetStringHeight and title:GetStringHeight()) or U(Quests.DETAIL)
     if type(th) ~= "number" or th <= 0 then th = U(Quests.DETAIL) end
@@ -677,7 +725,7 @@ function Quests.HideCard()
     if card then card:Hide() end
 end
 
---- Left: point the waypoint arrow at it (again: clear it). Right: open it on
+--- Left: finish it, when it can be from here; else point the waypoint arrow at it (again: clear it). Right: open it on
 -- the map, out of combat.
 function Quests.Click(questID, button)
     if button == "RightButton" then
@@ -689,6 +737,7 @@ function Quests.Click(questID, button)
         end
         return nil
     end
+    if Quests.Read(questID).click then return Quests.Dialog(questID) end
     local now = API("C_SuperTrack.GetSuperTrackedQuestID")
     API("C_SuperTrack.SetSuperTrackedQuestID", now == questID and 0 or questID)
     Quests.Refresh()
@@ -748,6 +797,7 @@ end
 
 Quests.EVENTS = {
     QUEST_LOG_UPDATE = function() Soon() end,
+    QUEST_AUTOCOMPLETE = function() Soon() end,
     QUEST_WATCH_LIST_CHANGED = function() Quests.Refresh() end,
     SUPER_TRACKING_CHANGED = function() Quests.Refresh() end,
     CONTENT_TRACKING_UPDATE = function() Quests.Refresh() end,
@@ -773,6 +823,10 @@ function Quests.Enable(show)
     Build()
     if not Quests.driver then
         Quests.driver = CreateFrame("Frame", "MyUIQuestsDriver", UIParent)
+        -- Offers come and go without an event of their own.
+        for _, fn in ipairs({ "AddAutoQuestPopUp", "RemoveAutoQuestPopUp" }) do
+            if type(_G[fn]) == "function" then hooksecurefunc(fn, function() Soon() end) end
+        end
         Quests.driver:SetScript("OnEvent", function(_, event, ...)
             local fn = Quests.EVENTS[event]
             if fn and Quests.enabled then fn(...) end
