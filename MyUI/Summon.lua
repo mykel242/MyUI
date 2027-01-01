@@ -393,12 +393,13 @@ Summon.SIZES = { small = 0.7, medium = 0.85, large = 1 }
 Summon.SIZE_ORDER = { "small", "medium", "large" }
 Summon.SIZE_WORDS = { small = "small", compact = "small", s = "small", medium = "medium", med = "medium",
                       m = "medium", large = "large", lrg = "large", l = "large" }
-Summon.SIZE_DEFAULT = { map = "medium", quests = "medium", social = "medium", features = "small" }
+-- Small, every one of them (Mykel, after a day with all three).
+Summon.SIZE_DEFAULT = "small"
 
 --- A panel's size by name, and its scale.
 function Summon.SizeOf(key)
     local s = ns.db and ns.db.panelSize and ns.db.panelSize[key]
-    if not Summon.SIZES[s] then s = Summon.SIZE_DEFAULT[key] or "large" end
+    if not Summon.SIZES[s] then s = Summon.SIZE_DEFAULT end
     return s, Summon.SIZES[s]
 end
 

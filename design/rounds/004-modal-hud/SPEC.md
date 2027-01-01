@@ -832,8 +832,7 @@ it used to leave 1.5 s after the pointer did, or 10 s after opening). Combat put
 away and brings it back 2 s after the fight, fading in over 0.8 s. Pinned (amber "pinned"), it stays through combat too and comes back
 open after `/reload`. Hiding the whole UI (Alt-Z, a cinematic) is not a close.
 **Each panel has its own size** (2027-01-01): small 0.7, medium 0.85, large 1, a letter in its header
-that a click moves on, or `/myui size <name> <size>`. Map, quests and who's online start medium,
-features small, the rest large. The features panel's footer opens the history ("toasts"). × always closes and
+that a click moves on, or `/myui size <name> <size>`. All start small. The features panel's footer opens the history ("toasts"). × always closes and
 unpins. The quest list's rows are left-aligned like the history's; its hover card wears the
 same surface.
 

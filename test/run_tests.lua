@@ -4652,7 +4652,7 @@ do
         c.header.size:Click()
         c.header.size:Click()
         return start == "small" and k == 0.7 and letter == "S" and second == "medium" and Sm.SizeOf("features") == "small"
-           and Sm.SizeOf("chat") == "large", second
+           and Sm.SizeOf("chat") == "small", second
     end)())
     check("  by command too, and a wrong word changes nothing", (function()
         run("size quests lrg")
@@ -4906,6 +4906,9 @@ do
         ns.Quests.Close()
         return a == "online" and b == "quests"
     end)())
+    -- The sums below are at full size; they are put back at the next section.
+    ns.Summon.SIZE_DEFAULT = "large"
+    for _, c in pairs(ns.Summon.all) do ns.Summon.Resize(c) end
     check("a docked panel never runs past the bottom of the screen", (function()
         local was = _G.UIParent.__h
         _G.UIParent.__h = 400
@@ -5714,6 +5717,8 @@ do
 end
 
 -- ---------------------------------------------------------------------------
+ns.Summon.SIZE_DEFAULT = "small"
+for _, c in pairs(ns.Summon.all) do ns.Summon.Resize(c) end
 section("The debug log (2026-11-23)")
 -- ---------------------------------------------------------------------------
 do
