@@ -4627,6 +4627,49 @@ do
             return still and not c.open and not c.frame:IsShown()
         end)())
     end
+    check("each panel has its own size: S, M, L in its header", (function()
+        local c = Sm.all.features
+        local start, k = Sm.SizeOf("features")
+        local letter = c.header.size.text:GetText()
+        c.header.size:Click()
+        local second = Sm.SizeOf("features")
+        c.header.size:Click()
+        c.header.size:Click()
+        return start == "small" and k == 0.7 and letter == "S" and second == "medium" and Sm.SizeOf("features") == "small"
+           and Sm.SizeOf("chat") == "large", second
+    end)())
+    check("  by command too, and a wrong word changes nothing", (function()
+        run("size quests lrg")
+        local big = Sm.SizeOf("quests")
+        run("size quests enormous")
+        local same = Sm.SizeOf("quests")
+        run("size quests med")
+        return big == "large" and same == "large" and Sm.SizeOf("quests") == "medium"
+    end)())
+    check("  a smaller panel still starts at the column's corner", (function()
+        local c = Sm.all.features
+        c:Open()
+        local point, ox, oy = Sm.Origin("left")
+        local p, _, _, x, y = c.frame:GetPoint(1)
+        c:Close()
+        return p == point and near(x * 0.7, ox) and near(y * 0.7, oy)
+    end)())
+    check("  and takes less of the column", (function()
+        local c = { key = "x", k = 0.5, frame = c, want = function() return 10 end, rowH = function() return 20 end,
+                    chrome = function() return 40 end }
+        Sm.Share({ c }, 100)          -- 20 of chrome, 10 a row
+        return c.alloc == 8, c.alloc
+    end)())
+    check("the features panel leads to the toasts that have gone by", (function()
+        local was = ns.db.extras
+        ns.db.extras = true
+        ns.Center.Close()
+        ns.Features.panel.__footer.actions[4]:Click()
+        local open = ns.Center.IsOpen()
+        ns.Center.Close()
+        ns.db.extras = was
+        return open
+    end)())
     check("Escape hiding a panel's frame is a close: its place is given up", (function()
         ns.Social.Toggle()
         local c = Sm.all.social

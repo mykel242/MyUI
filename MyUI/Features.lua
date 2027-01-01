@@ -153,6 +153,9 @@ function Features.Build()
         { "all off", function() Features.All(false) end },
         -- A click is a hardware event: ReloadUI is allowed from it.
         { "reload", function() if _G.ReloadUI then _G.ReloadUI() end end },
+        -- The toasts that have gone by. Only its key and /myui center led
+        -- there (Mykel: "is there no longer a place for me to recall them").
+        { "toasts", function() _G.MyUI_Center() end },
     })
 
     panel:Hide()

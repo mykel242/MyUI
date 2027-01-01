@@ -238,7 +238,7 @@ function Map.Build()
     -- The world through the map's square, not a dark board.
     panel.__surface.bg:SetAlpha(0.45)
     panel.where = ns.Frames.Text(panel, 10, "textDim", "RIGHT")
-    panel.where:SetPoint("RIGHT", header.pin, "LEFT", -U(12), 0)
+    panel.where:SetPoint("RIGHT", header.size, "LEFT", -U(6), 0)
     panel.area = CreateFrame("Frame", nil, panel)
     panel.area:SetSize(Size(), Size())
     panel.area:SetPoint("TOP", panel, "TOP", 0, -S.Top(false))
@@ -249,6 +249,8 @@ function Map.Build()
         key = "map", frame = panel, header = header, dock = "right", order = 0,
         show = function() return Map.Show() end,
         hide = function() Map.Hide() end,
+        -- A minimap that changed size has no ground until it is redrawn.
+        resized = function() C_Timer.After(0, Map.Redraw) end,
     })
     S.Mouse(panel, false)
     return panel

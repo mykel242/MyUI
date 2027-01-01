@@ -174,7 +174,7 @@ function Talk.Build()
     -- Who's online, from the header.
     panel.online = CreateFrame("Button", nil, panel)
     panel.online:SetSize(U(90), U(16))
-    panel.online:SetPoint("RIGHT", header.pin, "LEFT", -U(12), 0)
+    panel.online:SetPoint("RIGHT", header.size, "LEFT", -U(6), 0)
     panel.online.text = ns.Frames.Text(panel.online, 10, "textDim", "RIGHT")
     panel.online.text:SetAllPoints()
     panel.online:SetScript("OnClick", function() if ns.Social then ns.Social.Toggle() end end)

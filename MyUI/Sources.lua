@@ -105,11 +105,11 @@ end
 Sources.latched = {}
 
 --- Report a condition. Posts a row only on the transition into it.
-local function Latch(key, active, kind, name)
+local function Latch(key, active, kind, name, look)
     if active then
         if not Sources.latched[key] then
             Sources.latched[key] = true
-            ns.Toast.Add(kind, name)
+            ns.Toast.Add(kind, name, 1, nil, look)
             return true
         end
     else
@@ -468,15 +468,17 @@ local function OnDurability()
     Latch("durability", worst <= Sources.Setting("durability"), "orange", "Gear worn")
 end
 
+local MAIL = { label = "Mail", icon = "Interface\\Icons\\INV_Letter_15" }
+
 local function OnMail()
     local has = API("HasNewMail")
     if has == nil then
         -- The event itself is the signal when the reader is unavailable. It
         -- only fires on a change, so this is still one row, not a stream.
-        ns.Toast.Add("orange", "Mail")
+        ns.Toast.Add("orange", "New mail", 1, nil, MAIL)
         return
     end
-    Latch("mail", has and true or false, "orange", "Mail")
+    Latch("mail", has and true or false, "orange", "New mail", MAIL)
 end
 
 -- ---------------------------------------------------------------------------

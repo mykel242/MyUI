@@ -258,7 +258,7 @@ local COMMANDS = {
     { "spacing",      "wing spacing: gap <n> (bar to wing) | padding <n> (between icons) | debuffs <n> (bar to debuffs)" },
     { "bars",         "arrange the action bars: every page on screen, held, until you run it again" },
     { "mods",         "for 10s, what the client sees of ALT / CTRL / SHIFT (mouse-mapped modifiers)" },
-    { "size",         "how big MyUI draws: <70-150> percent (100 is normal), then /reload" },
+    { "size",         "how big MyUI draws: <70-150> percent, then /reload | <map|quests|social|chat|features|history> <small|medium|large>" },
     { "pct",          "where the health % sits: above (over the bar) | pill (on it)" },
     { "text",         "legibility over bright scenery: shadow | outline | none" },
     { "contrast",     "the dim grey: lift is SPEC 7; normal is the value it replaced" },
@@ -509,6 +509,19 @@ local HANDLERS = {
         ns.Actions.WatchMods(10)
     end,
     size         = function(arg)
+        -- A panel's own size: /myui size quests small.
+        local P = ns.Summon
+        local key, word = (arg or ""):lower():match("^(%a+)%s*(%S*)")
+        if key == "toasts" or key == "center" then key = "history" end
+        if key and P.all[key] then
+            if word ~= "" and not P.SIZE_WORDS[word] then
+                ns.Print("a panel is small, medium or large")
+                return
+            end
+            if word ~= "" then P.SetSize(key, word) end
+            ns.Print(("%s: %s"):format(key, (P.SizeOf(key))))
+            return
+        end
         local S = ns.Scale
         local text = (arg or ""):gsub("%%", "")
         local n = tonumber(text)

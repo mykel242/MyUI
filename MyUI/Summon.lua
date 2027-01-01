@@ -66,6 +66,9 @@ local function Hairline(parent, colorName)
     local line = parent:CreateTexture(nil, "ARTWORK")
     line:SetColorTexture(Palette.Get(colorName))
     line:SetHeight(Scale.Hairline())
+    -- Kept one pixel at every panel size (Summon.Resize).
+    parent.__lines = parent.__lines or {}
+    table.insert(parent.__lines, line)
     return line
 end
 Summon.Hairline = Hairline
@@ -129,6 +132,18 @@ local function PinButton(parent)
     return b
 end
 
+--- One letter, S M L: a click is the next size (Summon.SIZES).
+local function SizeButton(parent)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(U(16), U(16))
+    b.text = ns.Frames.Text(b, 10, "textDim", "CENTER")
+    b.text:SetAllPoints()
+    b:SetScript("OnEnter", function(self) self.text:SetTextColor(Palette.Get("textPrimary")) end)
+    b:SetScript("OnLeave", function(self) self.text:SetTextColor(Palette.Get("textDim")) end)
+    b:Hide()      -- until Attach gives it something to do
+    return b
+end
+
 --- Surface plus header: a title at the left, pin and close at the right,
 -- and the hairline under the header. Returns the header's parts.
 function Summon.Chrome(frame, title)
@@ -141,6 +156,8 @@ function Summon.Chrome(frame, title)
     h.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -U(Summon.PAD - 2), -U(6))
     h.pin = PinButton(frame)
     h.pin:SetPoint("RIGHT", h.close, "LEFT", -U(10), 0)
+    h.size = SizeButton(frame)
+    h.size:SetPoint("RIGHT", h.pin, "LEFT", -U(2), 0)
     h.under = Hairline(frame, "trough")
     h.under:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -U(Summon.HEADER_H))
     h.under:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -U(Summon.HEADER_H))
@@ -351,7 +368,7 @@ end
 -- panel open or closed.
 function Summon.Mouse(frame, on)
     local h = frame.__header
-    if h then h.pin:EnableMouse(on); h.close:EnableMouse(on) end
+    if h then h.pin:EnableMouse(on); h.close:EnableMouse(on); h.size:EnableMouse(on) end
     for _, c in ipairs(frame.__chips or {}) do c:EnableMouse(on) end
     local f = frame.__footer
     if f then
@@ -366,6 +383,57 @@ end
 -- ---------------------------------------------------------------------------
 
 Summon.all = {}
+
+-- 2027-01-01 (Mykel, at the HUD's real size): "I may want to change specific
+-- panels to have compact, med, lrg ... the quests and map are too big; the
+-- features panel is just enormous for its job". Each panel has its own size,
+-- a scale on the whole panel: three, so panels in a column line up. Kept per
+-- character setup in MyUIDB.panelSize.
+Summon.SIZES = { small = 0.7, medium = 0.85, large = 1 }
+Summon.SIZE_ORDER = { "small", "medium", "large" }
+Summon.SIZE_WORDS = { small = "small", compact = "small", s = "small", medium = "medium", med = "medium",
+                      m = "medium", large = "large", lrg = "large", l = "large" }
+Summon.SIZE_DEFAULT = { map = "medium", quests = "medium", social = "medium", features = "small" }
+
+--- A panel's size by name, and its scale.
+function Summon.SizeOf(key)
+    local s = ns.db and ns.db.panelSize and ns.db.panelSize[key]
+    if not Summon.SIZES[s] then s = Summon.SIZE_DEFAULT[key] or "large" end
+    return s, Summon.SIZES[s]
+end
+
+--- Draw a panel at its size.
+function Summon.Resize(c)
+    local size, k = Summon.SizeOf(c.key)
+    c.k = k
+    c.frame:SetScale(k)   -- lint:allow R3 a constant from Summon.SIZES, never a unit value
+    for _, line in ipairs(c.frame.__lines or {}) do line:SetHeight(Scale.Hairline() / k) end
+    if c.header and c.header.size then c.header.size.text:SetText(size:sub(1, 1):upper()) end
+end
+
+--- Set one panel's size (a word), or nil for the next one round. Returns the
+-- size's name, or nil for an unknown panel or word.
+function Summon.SetSize(key, word)
+    local c = Summon.all[key]
+    if not c then return nil end
+    local size = word and Summon.SIZE_WORDS[word]
+    if word and not size then return nil end
+    if not size then
+        local now = Summon.SizeOf(key)
+        for i, s in ipairs(Summon.SIZE_ORDER) do
+            if s == now then size = Summon.SIZE_ORDER[i % #Summon.SIZE_ORDER + 1] end
+        end
+    end
+    if ns.db then
+        ns.db.panelSize = ns.db.panelSize or {}
+        ns.db.panelSize[key] = size
+    end
+    Summon.Resize(c)
+    Summon.Home(c)
+    Summon.Layout()
+    if c.open and c.resized then c.resized() end
+    return size
+end
 
 -- Round 005 play: the history and the chat panel opened on top of each
 -- other. Summoned panels DOCK instead: a column down each side, each open
@@ -542,7 +610,7 @@ end
 local function Measure(c)
     local m = { fixed = c.want == nil }
     if m.fixed then
-        m.chrome = c.frame:GetHeight() or 0
+        m.chrome = (c.frame:GetHeight() or 0) * c.k
         m.rowH, m.want, m.prefer, m.min = 1, 0, 0, 0
         return m
     end
@@ -553,6 +621,8 @@ local function Measure(c)
     m.chrome = c.chrome and c.chrome() or Summon.Height(0, true, true)
     m.min = math.min(m.want, c.min and c.min() or 3)
     m.prefer = math.max(m.min, math.min(m.want, c.prefer and c.prefer() or m.want))
+    -- On the screen, at the panel's own size.
+    m.rowH, m.chrome = m.rowH * c.k, m.chrome * c.k
     return m
 end
 
@@ -609,6 +679,7 @@ function Summon.FitRows(c, rowHeight, hasFilters, hasFooter)
     if c and c.alloc then return c.alloc end
     local room = Summon.Room(c)
     if room == math.huge then return math.huge end
+    room = room / (c and c.k or 1)
     local chrome = Summon.Height(0, hasFilters, hasFooter)
     return math.max(1, math.floor((room - chrome) / rowHeight))
 end
@@ -669,9 +740,10 @@ function Summon.Layout()
             c.frame:ClearAllPoints()
             if prev then
                 local edge = side == "left" and "LEFT" or "RIGHT"
-                c.frame:SetPoint("TOP" .. edge, prev.frame, "BOTTOM" .. edge, 0, -U(Summon.DOCK_GAP))
+                c.frame:SetPoint("TOP" .. edge, prev.frame, "BOTTOM" .. edge, 0, -U(Summon.DOCK_GAP) / c.k)
             else
-                c.frame:SetPoint(point, UIParent, point, ox, oy)
+                -- A frame's offsets are in its own scale.
+                c.frame:SetPoint(point, UIParent, point, ox / c.k, oy / c.k)
             end
             prev = c
         end
@@ -685,7 +757,7 @@ function Summon.Home(c)
     if not (c.dock and Summon.DOCK[c.dock]) then return end
     local point, x, y = Summon.Origin(c.dock)
     c.frame:ClearAllPoints()
-    c.frame:SetPoint(point, UIParent, point, x, y)
+    c.frame:SetPoint(point, UIParent, point, x / c.k, y / c.k)
 end
 
 --- Give a panel the shared behaviour. spec: { key, frame, header (from
@@ -698,7 +770,7 @@ function Summon.Attach(spec)
                 order = spec.order, refresh = spec.refresh,
                 -- How it shares its column (Summon.Share); none: a fixed size.
                 rowH = spec.rowH, want = spec.want, prefer = spec.prefer, min = spec.min,
-                chrome = spec.chrome, expanded = spec.expanded }
+                chrome = spec.chrome, expanded = spec.expanded, resized = spec.resized }
     -- Panels that asked to close on Escape (they put themselves in
     -- UISpecialFrames before attaching); a pin takes them out (SyncEscape).
     do
@@ -708,6 +780,7 @@ function Summon.Attach(spec)
         end
     end
     Summon.all[spec.key] = c
+    Summon.Resize(c)
 
     function c:IsPinned() return DB()[self.key] == true end
 
@@ -748,6 +821,8 @@ function Summon.Attach(spec)
 
     if c.header then
         c.header.pin:SetScript("OnClick", function() c:SetPinned(not c:IsPinned()) end)
+        c.header.size:Show()
+        c.header.size:SetScript("OnClick", function() Summon.SetSize(c.key) end)
         c.header.close:SetScript("OnClick", function()
             c:SetPinned(false)
             c:Close("button")

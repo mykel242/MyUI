@@ -830,7 +830,10 @@ exception, hairlines top and bottom, a header with a title (the history: its hue
 **pin** / **×** at the right — and one behaviour: a panel stays until it is closed (2027-01-01;
 it used to leave 1.5 s after the pointer did, or 10 s after opening). Combat puts an unpinned one
 away and brings it back after. Pinned (amber "pinned"), it stays through combat too and comes back
-open after `/reload`. Hiding the whole UI (Alt-Z, a cinematic) is not a close. × always closes and
+open after `/reload`. Hiding the whole UI (Alt-Z, a cinematic) is not a close.
+**Each panel has its own size** (2027-01-01): small 0.7, medium 0.85, large 1, a letter in its header
+that a click moves on, or `/myui size <name> <size>`. Map, quests and who's online start medium,
+features small, the rest large. The features panel's footer opens the history ("toasts"). × always closes and
 unpins. The quest list's rows are left-aligned like the history's; its hover card wears the
 same surface.
 
