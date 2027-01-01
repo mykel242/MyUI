@@ -37,6 +37,19 @@ local loader = _G.MyUILoader
 loader:Fire("ADDON_LOADED", "MyUI")
 loader:Fire("PLAYER_LOGIN")
 
+-- The home panel is always there, its header at the top of a column. The
+-- sections that measure other panels put it out of the way; it has its own.
+local function NoHome()
+    local home = ns.Summon.all.features
+    home.home = false      -- an ordinary panel, closed
+    home:Close("asked")
+    home.resume = nil
+end
+local function Home()
+    ns.Summon.all.features.home = true
+end
+NoHome()
+
 -- The slash dispatcher, hoisted: several sections drive the addon through it
 -- rather than calling internals, because that is how it is actually used.
 local run = _G.SlashCmdList["MYUI"]
@@ -5121,8 +5134,95 @@ do
         T.expanded = nil
         T.summon:Close("asked")
         _G.UIParent.__h = was
-        return fits and more == "fewer", top + T.panel:GetHeight()
+        return fits and more:find("more", 1, true) ~= nil, top + T.panel:GetHeight()
     end)())
+    -- Mykel, 2027-01-01: "collapsable versions of these panels"; "(+ n more)
+    -- that can't be seen without clearing things or moving things".
+    do
+        local Sm, C = ns.Summon, ns.Center
+        local was = _G.UIParent.__h
+        _G.UIParent.__h = 480
+        C.filter = nil
+        ns.Log.Clear()
+        for i = 1, 30 do
+            ns.Log.Add("blue", "Loot " .. i)
+        end
+        C.Open()
+        local c, more = C.summon, C.panel.__footer.more
+        local function Names()
+            local t = {}
+            for _, r in ipairs(C.panel.rows) do if r.entry and r:IsShown() then t[#t + 1] = r.entry.name end end
+            return t
+        end
+        local all = C.Rows()
+        local first = Names()
+        check("a list longer than its panel says how many more, and takes the wheel", #first < 30
+              and more.text:GetText() == ("+%d more"):format(30 - #first) and C.panel.__wheel == true, more.text:GetText())
+        C.panel.scripts.OnMouseWheel(C.panel, -1)
+        local after = Names()
+        check("  the wheel moves down the list, as many rows as before", #after == #first and after[1] ~= first[1]
+              and after[1] == all[c.scroll.off + 1].name and c.scroll.off > 0)
+        C.panel.scripts.OnMouseWheel(C.panel, 1)
+        check("  and up again, no further than the top", Names()[1] == first[1]
+              and not Sm.ScrollBy(c, -5))
+        local seen, clicks = {}, 0
+        repeat
+            for _, n in ipairs(Names()) do seen[n] = true end
+            local last = more.text:GetText() == "to the top"
+            more:Click()
+            clicks = clicks + 1
+        until last or clicks > 40
+        local n = 0
+        for _ in pairs(seen) do n = n + 1 end
+        check("  clicking +N more reaches every row, then the top", n == 30 and Names()[1] == first[1], n .. " in " .. clicks)
+        c:Fold()
+        check("a panel folds to its header, in its place", c.open and c.folded and c.bar:IsShown() and not C.IsOpen()
+              and C.panel.__wheel == false and select(2, c.bar:GetPoint(1)) == _G.UIParent)
+        ns.Log.db.seen = ns.Log.Now() - 1
+        ns.Log.Add("blue", "One")
+        ns.Log.db.entries[1].at = ns.Log.Now()
+        C.Changed()
+        check("  its header says what came in", (c.bar.says:GetText() or ""):find("new", 1, true) ~= nil, c.bar.says:GetText())
+        Sm.Remember()
+        local kept = ns.db.wasOpen.history and ns.db.folded.history
+        c:Close("asked")
+        check("  closed, the header goes too", not c.open and not c.bar:IsShown())
+        Sm.Restore()
+        check("  it comes back folded after a reload", kept and c.open and c.folded and c.bar:IsShown())
+        C.Toggle()
+        check("  its key opens the whole of it", c.open and not c.folded and C.IsOpen() and not c.bar:IsShown())
+        c:Close("asked")
+        NoHome()
+        ns.db.wasOpen = nil
+        ns.Log.Clear()
+        -- The map gives the minimap back while folded.
+        local M = ns.Map
+        local wasM = _G.Minimap
+        _G.Minimap = _G.Minimap or mock.frame({ name = "Minimap", shown = true })
+        M.Build()
+        if M.summon:Open() then
+            M.summon:Fold()
+            check("the map folds, its minimap put away", M.open == false and M.summon.open and M.summon.bar.title:GetText() == "Map")
+            M.Toggle()
+            check("  and opens again on its key", M.open == true and not M.summon.folded)
+            M.summon:Close("asked")
+        end
+        _G.Minimap = wasM
+        -- Home, through a fight.
+        Home()
+        local home = Sm.all.features
+        home:SetPinned(false)
+        ns.Features.Open()
+        Sm.driver:Fire("PLAYER_REGEN_DISABLED")
+        check("home folds for a fight and stays on the screen", home.open and home.folded and home.bar:IsShown())
+        Sm.driver:Fire("PLAYER_REGEN_ENABLED")
+        mock.advance(ns, 3, 12)
+        check("  and opens again after it", home.open and not home.folded and ns.Features.IsOpen())
+        home:Close("button")
+        check("  its x folds it", home.open and home.folded and not home.bar.close:IsShown())
+        NoHome()
+        _G.UIParent.__h = was
+    end
     check("each hue keeps one shape everywhere", (function()
         local d = ns.Summon.Dot(UIParent, "notifViolet")
         local a = d.shape
@@ -5738,8 +5838,10 @@ do
     F.panel.__footer.actions[3]:Click()
     _G.ReloadUI = was
     check("the reload button reloads (a click is a hardware event)", reloaded == 1)
+    Home()
     F.Close()
-    check("  and it closes", not F.IsOpen())
+    check("  and it folds: home does not close", not F.IsOpen() and F.summon.open and F.summon.bar:IsShown())
+    NoHome()
 
     -- Charon play: "the features panel did not stay after the reload
     -- despite being pinned" -- it was attached only when first opened.

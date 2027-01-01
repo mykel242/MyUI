@@ -244,7 +244,7 @@ end
 --- Into the history without a card: worth finding later, not worth a look now.
 function Toast.Note(kind, name, count, sub)
     if ns.Log and ns.Log.Add then ns.Log.Add(kind, name, count, sub) end
-    if ns.Center and ns.Center.IsOpen and ns.Center.IsOpen() then ns.Center.Refresh() end
+    if ns.Center and ns.Center.Changed then ns.Center.Changed() end
 end
 
 --- Notify: log it, then speak it. look: { icon, label }, either absent.
@@ -316,7 +316,7 @@ end
 function Toast.Speak(item)
     if not anchor then return end
     if ns.Switches and not ns.Switches.On("toasts") then return end
-    if ns.Center and ns.Center.IsOpen and ns.Center.IsOpen() then ns.Center.Refresh() end
+    if ns.Center and ns.Center.Changed then ns.Center.Changed() end
     if #Toast.waiting >= Toast.QUEUE then
         Toast.missed = Toast.missed + 1
         return

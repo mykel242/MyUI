@@ -271,7 +271,7 @@ function Dev.Build()
 
     Dev.panel = panel
     Dev.summon = S.Attach({
-        key = "dev", frame = panel, header = header, dock = "left", order = 5,
+        key = "dev", title = "Debug log", frame = panel, header = header, dock = "left", order = 5,
         refresh = function() Dev.Refresh() end,
         rowH = function() return U(S.ROW_H) end,
         -- The pointer line is a row of chrome.
@@ -287,7 +287,7 @@ function Dev.Build()
         end,
         hide = function() panel:Hide() end,
     })
-    panel:HookScript("OnHide", function() if Dev.summon.open then Dev.summon.open = false end end)
+    panel:HookScript("OnHide", function() if Dev.summon.open and not Dev.summon.folded then Dev.summon.open = false end end)
     return panel
 end
 
@@ -323,10 +323,11 @@ function Dev.Refresh()
     -- Its share of the column (Summon.Share; the pointer line is chrome).
     local cap = math.min(S.Rows(Dev.summon, Dev.expanded and Dev.ROWS_ALL or Dev.ROWS), Dev.ROWS_ALL)
     local all = Dev.Shown()
+    local off = S.Scroll(Dev.summon, #all, cap, Dev.filter)
     local open = Dev.summon and Dev.summon.open or false
     local shown = 0
     for i, row in ipairs(panel.rows) do
-        local e = i <= cap and all[i] or nil
+        local e = i <= cap and all[i + off] or nil
         row.entry = e
         row:EnableMouse(open and e ~= nil)
         if e then

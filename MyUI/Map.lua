@@ -244,7 +244,7 @@ function Map.Where()
     return zone, nil
 end
 
-Map.HEADER_RIGHT = 90   -- the size, pin and close, and the gaps
+Map.HEADER_RIGHT = ns.Summon.HEADER_RIGHT   -- the size, pin and close, and the gaps
 
 local function Size()
     return U(Map.WIDTH - 2 * ns.Summon.PAD)
@@ -268,7 +268,7 @@ function Map.Build()
     panel:Hide()
     Map.panel = panel
     Map.summon = S.Attach({
-        key = "map", frame = panel, header = header, dock = "right", order = 0,
+        key = "map", title = "Map", frame = panel, header = header, dock = "right", order = 0,
         show = function() return Map.Show() end,
         hide = function() Map.Hide() end,
         -- A minimap that changed size has no ground until it is redrawn.

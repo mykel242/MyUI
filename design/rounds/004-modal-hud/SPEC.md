@@ -848,8 +848,15 @@ exception, hairlines top and bottom, a header with a title (the history: its hue
 **pin** / **×** at the right — and one behaviour: a panel stays until it is closed (2027-01-01;
 it used to leave 1.5 s after the pointer did, or 10 s after opening). Combat puts an unpinned one
 away and brings it back 2 s after the fight, fading in over 0.8 s. Pinned (amber "pinned"), it stays through combat too. What was open
-comes back after `/reload`, pinned or not. With nothing to bring back, someone who started light and has no key for
-the features panel gets that one: never an empty screen. Hiding the whole UI (Alt-Z, a cinematic) is not a close.
+comes back after `/reload`, pinned or not.
+**Folded** (2027-01-01, Mykel: "collapsable versions of these panels"): the dash in a header, or a click on its title
+side, leaves the header alone in the panel's place, with one thing worth knowing at its right -- how many quests are
+ready, what is new, who is on. A click opens it again. A folded panel comes back folded; its key opens the whole of it.
+**Home** ("features is really MyUI home and should never be fully offscreen"): the features panel, titled MyUI, folds
+where the others close (×, Escape, its key, an unpinned panel in a fight) and sits above the lists in its column, so it
+stays put. Someone new starts with it open, everyone else with it folded.
+**Scrolling**: a list longer than its panel takes the mouse wheel; "+N more" gives it more room if the column has any,
+else turns the page, and at the end goes back to the top. Hiding the whole UI (Alt-Z, a cinematic) is not a close.
 **Each panel has its own size** (2027-01-01): small 0.7, medium 0.85, large 1, a letter in its header
 that a click moves on, or `/myui size <name> <size>`. All start small. The features panel's footer opens the history ("toasts"). × always closes and
 unpins. The quest list's rows are left-aligned like the history's; its hover card wears the

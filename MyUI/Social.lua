@@ -119,7 +119,7 @@ function Social.CameOnline(name, sound)
         Social.gathering = true
         C_Timer.After(Social.GATHER, Social.Flush)
     end
-    if Social.open then Social.Refresh() end
+    if Social.open then Social.Refresh() else ns.Summon.PaintBar(Social.summon) end
 end
 
 local onlinePattern
@@ -199,7 +199,9 @@ function Social.Build()
     panel:Hide()
     Social.panel, Social.rows = panel, rows
     Social.summon = ns.Summon.Attach({
-        key = "social", frame = panel, header = header, dock = "right", order = 2,
+        key = "social", title = "Online", summary = function()
+            return tostring((select(2, Social.Lines())))
+        end, frame = panel, header = header, dock = "right", order = 2,
         refresh = function() Social.Refresh() end,
         rowH = function() return U(Social.ROW) end,
         want = function() return math.min(#(Social.Lines()), Social.ROWS_ALL) end,
@@ -279,8 +281,9 @@ function Social.Refresh()
     local cap = math.min(ns.Summon.Rows(Social.summon, Social.expanded and Social.ROWS_ALL or Social.ROWS),
                          Social.ROWS_ALL)
     local shown = math.min(#lines, cap)
+    local off = ns.Summon.Scroll(Social.summon, #lines, cap, Social.filter)
     for i, r in ipairs(rows) do
-        local l = lines[i]
+        local l = lines[i + off]
         if l and i <= shown then
             ns.Guard.Send(r.name, "SetText", l.name)
             r.name:SetTextColor(Palette.Get("textPrimary"))

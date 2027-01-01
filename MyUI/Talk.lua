@@ -94,7 +94,7 @@ function Talk.Add(event, text, sender)
         Talk.unread[spec.group] = (Talk.unread[spec.group] or 0) + 1
     end
     Talk.MaybeToast(e, spec)
-    if Talk.open then Talk.Refresh() end
+    if Talk.open then Talk.Refresh() else ns.Summon.PaintBar(Talk.summon) end
     return e
 end
 
@@ -198,7 +198,11 @@ function Talk.Build()
     panel:Hide()
     Talk.panel, Talk.rows = panel, rows
     Talk.summon = S.Attach({
-        key = "chat", frame = panel, header = header, dock = "left", order = 4,
+        key = "chat", title = "Chat", summary = function()
+            local n = 0
+            for _, g in ipairs(Talk.GROUPS) do n = n + (Talk.unread[g] or 0) end
+            if n > 0 then return ("%d new"):format(n) end
+        end, frame = panel, header = header, dock = "left", order = 4,
         refresh = function() Talk.Refresh() end,
         rowH = function() return U(Talk.ROW) end,
         want = function() return math.min(#Talk.Lines(Talk.ROWS_ALL + 1), Talk.ROWS_ALL) end,
@@ -251,9 +255,10 @@ function Talk.Refresh()
     panel.online.text:SetText(("online %d"):format(online))
 
     local cap = math.min(S.Rows(Talk.summon, Talk.expanded and Talk.ROWS_ALL or Talk.ROWS), Talk.ROWS_ALL)
-    local all = Talk.Lines(Talk.ROWS_ALL + 1)
+    local all = Talk.Lines(math.huge)
+    local off = S.Scroll(Talk.summon, #all, cap, Talk.filter, true)
     local lines = {}
-    for i = 1, math.min(#all, cap) do lines[i] = all[i] end
+    for i = 1, math.min(#all, cap) do lines[i] = all[i + off] end
     local now = ns.Reveal.Now()
     for i, r in ipairs(rows) do
         local e = lines[#lines - i + 1]   -- oldest at the top, newest by the box

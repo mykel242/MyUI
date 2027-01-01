@@ -231,7 +231,7 @@ function Center.Build()
     -- Round 005 play ("it seems stuck open"): it goes away by itself once
     -- you are done with it, unless pinned (Summon.lua).
     Center.summon = S.Attach({
-        key = "history", frame = panel, header = header, dock = "left", order = 3,
+        key = "history", title = "Notifications", summary = Center.Summary, frame = panel, header = header, dock = "left", order = 3,
         refresh = function() Center.Refresh() end,
         rowH = function() return U(Center.ROW_H) end,
         want = function() return math.min(#Center.Rows(Center.ROWS_ALL + 1), Center.ROWS_ALL) end,
@@ -287,10 +287,27 @@ function Center.Rows(limit)
     return out
 end
 
+--- What came in since the list was last up, for its bar.
+function Center.Summary()
+    local db = ns.Log and ns.Log.db
+    if not db then return nil end
+    local n, seen = 0, db.seen or 0
+    for _, e in ipairs(db.entries or {}) do
+        if (tonumber(e.at) or 0) > seen then n = n + 1 end
+    end
+    if n > 0 then return ("%d new"):format(n) end
+end
+
+--- Something was noted: the list, or its bar.
+function Center.Changed()
+    if Center.IsOpen() then Center.Refresh() else ns.Summon.PaintBar(Center.summon) end
+end
+
 function Center.Refresh()
     if not panel then
         return
     end
+    if Center.IsOpen() and ns.Log and ns.Log.db then ns.Log.db.seen = ns.Log.Now() end
     local S = ns.Summon
     local Log = ns.Log
     local tally = (Log and Log.Tally and Log.Tally()) or {}
@@ -302,12 +319,13 @@ function Center.Refresh()
     -- Its share of the column (Summon.Share): "+N more" only when it is full.
     local cap = math.min(S.Rows(Center.summon, Center.expanded and Center.ROWS_ALL or Center.ROWS),
                          Center.ROWS_ALL)
-    local all = Center.Rows(Center.ROWS_ALL + 1)
+    local all = Center.Rows()
+    local off = S.Scroll(Center.summon, #all, cap, Center.filter)
     local now = (Log and Log.Now and Log.Now()) or 0
     local shown = 0
     local open = Center.summon and Center.summon.open or false
     for i, row in ipairs(panel.rows) do
-        local e = i <= cap and all[i]
+        local e = i <= cap and all[i + off]
         row.entry = e or nil
         row:EnableMouse(open and e ~= nil and e ~= false)
         if not e then
@@ -456,6 +474,7 @@ _G.BINDING_NAME_MYUI_CENTER = "Open the notification centre"
 
 function Center.OnLogin()
     if not ns.Extras() then return end
+    if ns.Log and ns.Log.db and not ns.Log.db.seen then ns.Log.db.seen = ns.Log.Now() end
     Center.Build()
 end
 

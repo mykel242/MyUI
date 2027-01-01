@@ -184,7 +184,8 @@ if case == "new" or case == "old" then
     if light then
         ns.Center.Open()
         local _, under = ns.Center.panel:GetPoint(1)
-        check("  under the features panel", under == ns.Features.panel)
+        check("  under the quest list, which is under home", under == ns.Quests.frame
+              and select(2, ns.Quests.frame:GetPoint(1)) == ns.Features.panel)
         ns.Center.Close()
         check("  and drawn, not at rest", ns.Registry.Get("QuestList").target == 1, ns.Registry.Get("QuestList").target)
         for _, p in ipairs({ { "quests", "quests" }, { "social", "social" } }) do
@@ -223,15 +224,20 @@ if case == "new" or case == "old" then
             check("  one a fight had put away too", Sm.all.quests.open)
             Sm.all.quests:Close("asked")
             Reload()
-            check("with every panel closed the features panel comes up", F.IsOpen() and not Sm.all.quests.open)
-            F.Close()
-            mock.bindings["CTRL-F"] = "MYUI_FEATURES"
-            Reload()
-            check("  not for someone with a key for it", not F.IsOpen())
-            mock.bindings["CTRL-F"] = nil
-            ns.db.start = nil
-            Reload()
-            check("  nor for someone who did not start light", not F.IsOpen())
+            local home = Sm.all.features
+            check("home is never off the screen: closed, it is folded to its header", home.open and home.folded
+                  and home.bar:IsShown() and not F.IsOpen() and not Sm.all.quests.open)
+            home.open = false
+            ns.db.folded.features = nil
+            Sm.Restore()
+            check("  someone new starts with the whole of it", F.IsOpen())
+            home:Close("asked"); home.open = false
+            ns.db.folded.features, ns.db.start = nil, nil
+            Sm.Restore()
+            check("  everyone else with its header", home.open and home.folded and not F.IsOpen())
+            ns.db.start = "light"
+            F.Open()
+            home:SetPinned(true)
             ns.db.start, ns.db.pinned, ns.db.wasOpen = "light", pins, nil
             Sm.all.quests.resume = nil
             Sm.Restore()

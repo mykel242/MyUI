@@ -150,6 +150,14 @@ function Features.Hint()
     return "on: MyUI's. off or shown: Blizzard's"
 end
 
+--- What its bar says, folded.
+function Features.Summary()
+    local n = Features.WaitingCount()
+    if n > 0 then return ("%d to reload"):format(n), true end
+    for _, s in ipairs(ns.Switches.LIST) do if Features.Closed(s.key) then n = n + 1 end end
+    if n > 0 then return ("%d closed"):format(n) end
+end
+
 function Features.Build()
     if panel then return panel end
     local S = ns.Summon
@@ -159,7 +167,7 @@ function Features.Build()
     local d = S.DOCK.left
     panel:SetPoint(d.point, UIParent, d.point, U(d.x), U(d.y))
 
-    local header = S.Chrome(panel, "Features")
+    local header = S.Chrome(panel, "MyUI")
 
     panel.rows = {}
     for i, s in ipairs(ns.Switches.LIST) do
@@ -191,7 +199,7 @@ function Features.Build()
 
     Features.panel = panel
     Features.summon = S.Attach({
-        key = "features", frame = panel, header = header, dock = "left", order = 6,
+        key = "features", title = "MyUI", home = true, summary = Features.Summary, frame = panel, header = header, dock = "left", order = 6,
         refresh = function() Features.Refresh() end,
         -- Every switch and the note, always: it moves column rather than
         -- hide one.
@@ -230,7 +238,7 @@ function Features.Refresh()
         row:Show()
     end
     local waiting = Features.WaitingCount()
-    local title = "Features"
+    local title = "MyUI"
     if waiting > 0 then title = title .. (" \194\183 %d to reload"):format(waiting) end
     panel.__header.title:SetText(title)
     panel.note:SetText(Features.Hint())
@@ -259,7 +267,7 @@ end
 function _G.MyUI_Features()
     Features.Toggle()
 end
-_G.BINDING_NAME_MYUI_FEATURES = "Show MyUI's features (on/off)"
+_G.BINDING_NAME_MYUI_FEATURES = "Open MyUI's home (what is on and off)"
 
 function Features.OnLogin()
     Features.Snapshot()

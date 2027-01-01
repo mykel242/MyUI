@@ -216,6 +216,7 @@ function M.frame(spec)
     f.IsMouseEnabled = function() return f.__mouse == true end
     -- Set by a test: is the pointer over this frame?
     f.IsMouseOver = function() return f.__over == true end
+    f.EnableMouseWheel = function(_, on) f.__wheel = on == true end
     f.GetNumPoints = function() return f.__points and #f.__points or 0 end
     f.GetPoint = function(_, i)
         local p = f.__points and f.__points[i or 1]

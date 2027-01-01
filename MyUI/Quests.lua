@@ -460,7 +460,8 @@ local function Build()
     Quests.frame, Quests.rows, Quests.details = frame, rows, details
     ns.Registry.Add("QuestList", frame, 0)
     Quests.summon = ns.Summon.Attach({
-        key = "quests", entry = "QuestList", frame = frame, header = header, dock = "right", order = 1,
+        key = "quests", title = "Quests", summary = function() return Quests.Summary() end,
+        scrolled = function() Quests.HideCard() end, entry = "QuestList", frame = frame, header = header, dock = "right", order = 1,
         refresh = function() Quests.Refresh() end,
         rowH = function() return U(Quests.ROW) end,
         -- The waypoint quest's objectives are chrome: they show whatever
@@ -550,6 +551,8 @@ function Quests.Lines()
         cap = math.max(1, math.min(cap, fit))
     end
     local more = math.max(0, #lines - cap)
+    local off = ns.Summon.Scroll(Quests.summon, #lines, cap, Quests.filter)
+    if off > 0 then for i = 1, total do lines[i] = lines[i + off] end end
     for i = #lines, cap + 1, -1 do lines[i] = nil end
     return lines, more, total
 end
@@ -669,7 +672,18 @@ function Quests.Refresh()
     for i = d + 1, #details do details[i]:Hide() end
     SetMouse(Quests.open == true)
     frame:SetHeight(ns.Summon.Height(y - ns.Summon.Top(true), true, Quests.footer))
-    if Quests.open then ns.Summon.Layout() end
+    if Quests.open then ns.Summon.Layout() else ns.Summon.PaintBar(Quests.summon) end
+end
+
+--- What its bar says, folded: what is done, or how many there are.
+function Quests.Summary()
+    local n, ready = 0, 0
+    for _, item in ipairs(Quests.Items()) do
+        n = n + 1
+        if item.offer or (item.kind ~= "achievement" and Quests.Read(item.id).complete) then ready = ready + 1 end
+    end
+    if ready > 0 then return ("%d ready"):format(ready), true end
+    return tostring(n)
 end
 
 --- The details, called up: the whole title, every objective (done ones in

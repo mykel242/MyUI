@@ -60,6 +60,9 @@ Summon.BOTTOM_OTHER = 100
 -- panels cannot drift apart: rgba(10,10,12,0.86).
 Summon.SURFACE = { 10 / 255, 10 / 255, 12 / 255, 0.86 }
 
+-- The header's buttons and their gaps, from the right edge.
+Summon.HEADER_RIGHT = 112
+
 local function DB()
     if not ns.db then return {} end
     ns.db.pinned = ns.db.pinned or {}
@@ -128,6 +131,26 @@ local function CloseButton(parent)
     return x
 end
 
+--- Fold the panel to its header (a dash) or back (a cross).
+local function FoldButton(parent, plus)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(U(14), U(14))
+    b.strokes = {}
+    for i = 1, plus and 2 or 1 do
+        local t = b:CreateTexture(nil, "OVERLAY")
+        t:SetColorTexture(Palette.Get("textDim"))
+        t:SetPoint("CENTER")
+        if i == 1 then t:SetSize(U(10), Scale.Hairline() * 2) else t:SetSize(Scale.Hairline() * 2, U(10)) end
+        b.strokes[i] = t
+    end
+    local function Paint(name)
+        return function(self) for _, t in ipairs(self.strokes) do t:SetColorTexture(Palette.Get(name)) end end
+    end
+    b:SetScript("OnEnter", Paint("textPrimary"))
+    b:SetScript("OnLeave", Paint("textDim"))
+    return b
+end
+
 local function PinButton(parent)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(U(44), U(16))
@@ -158,10 +181,18 @@ function Summon.Chrome(frame, title)
     h.title:SetText(title or "")
     h.close = CloseButton(frame)
     h.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -U(Summon.PAD - 2), -U(6))
+    h.fold = FoldButton(frame)
+    h.fold:SetPoint("RIGHT", h.close, "LEFT", -U(6), 0)
+    h.fold:Hide()      -- until Attach, like the size
     h.pin = PinButton(frame)
-    h.pin:SetPoint("RIGHT", h.close, "LEFT", -U(10), 0)
+    h.pin:SetPoint("RIGHT", h.fold, "LEFT", -U(6), 0)
     h.size = SizeButton(frame)
     h.size:SetPoint("RIGHT", h.pin, "LEFT", -U(2), 0)
+    -- The title's side of the header folds the panel too.
+    h.strip = CreateFrame("Button", nil, frame)
+    h.strip:SetPoint("TOPLEFT")
+    h.strip:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -U(Summon.HEADER_RIGHT), -U(Summon.HEADER_H))
+    h.strip:EnableMouse(false)
     h.under = Hairline(frame, "trough")
     h.under:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -U(Summon.HEADER_H))
     h.under:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -U(Summon.HEADER_H))
@@ -344,21 +375,88 @@ function Summon.Footer(frame, actionText, onAction, onMore)
         f.more = Button("RIGHT")
         f.more:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -U(Summon.PAD), U(6))
         f.more:SetWidth(U(Summon.WIDTH * 0.3))
-        f.more:SetScript("OnClick", function() onMore() end)
+        f.more:SetScript("OnClick", function() Summon.More(frame, onMore) end)
     end
     frame.__footer = f
     return f
 end
 
---- "+N more" while some are hidden, "fewer" while the whole list is out,
--- nothing when everything fits.
+-- 2027-01-01 (Mykel): "all these panels end up with (+ n more) that can't be
+-- seen without clearing things or moving things". A list longer than its
+-- panel scrolls: the wheel, or a click on "+N more" for the next page.
+
+--- How far down its list a panel is: the rows to skip. Asked at every
+-- refresh, with all there is and what fits. token: what is listed (the
+-- filter); another one starts at the top. flip: the newest is at the bottom.
+function Summon.Scroll(c, total, cap, token, flip)
+    if not c then return 0 end
+    local s = c.scroll
+    if not s then
+        s = { off = 0, token = token, c = c }
+        c.scroll, c.frame.__scroll = s, s
+        c.frame:SetScript("OnMouseWheel", function(_, delta)
+            Summon.ScrollBy(c, (flip and delta or -delta) * math.max(1, math.floor(s.cap / 3)))
+        end)
+    end
+    if s.token ~= token then s.off, s.token = 0, token end
+    s.cap, s.total = cap, total
+    s.off = math.max(0, math.min(s.off, total - cap))
+    -- Only while there is something to scroll: the camera has the wheel.
+    c.frame:EnableMouseWheel(c.open and not c.folded and total > cap or false)
+    return s.off
+end
+
+--- Put away: back to the top, and the wheel is the camera's again. (The
+-- quest list's frame stays shown at rest, clear.)
+function Summon.ScrollOff(c)
+    if not c.scroll then return end
+    c.scroll.off = 0
+    c.frame:EnableMouseWheel(false)
+end
+
+function Summon.ScrollBy(c, n)
+    local s = c.scroll
+    if not s then return false end
+    local to = math.max(0, math.min(s.off + n, s.total - s.cap))
+    if to == s.off then return false end
+    s.off = to
+    if c.scrolled then c.scrolled() end
+    c.refresh()
+    return true
+end
+
+--- "+N more": room first, if the column has any to give; else the next page.
+-- At the end, back to the top.
+function Summon.More(frame, toggle)
+    local s = frame.__scroll
+    if not s then return toggle() end
+    local cap = s.cap
+    if s.total - cap - s.off > 0 then
+        if not s.expanded then
+            toggle()
+            if s.cap > cap then return end
+        end
+        Summon.ScrollBy(s.c, s.cap)
+    elseif s.off > 0 then
+        Summon.ScrollBy(s.c, -s.off)
+        if s.expanded then toggle() end
+    else
+        toggle()
+    end
+end
+
+--- "+N more" while there is more below, "to the top" at the end of a list
+-- that was scrolled, "fewer" while the whole list is out, nothing when
+-- everything fits.
 function Summon.PaintMore(frame, hidden, expanded)
     local m = frame.__footer and frame.__footer.more
     if not m then return frame.__footer ~= nil end
-    -- Opened, it offers "fewer" even if the screen still could not take
-    -- them all: a panel never grows past the bottom (Summon.FitRows).
-    if expanded then m.text:SetText("fewer") m:Show()
-    elseif hidden > 0 then m.text:SetText(("+%d more"):format(hidden)) m:Show()
+    local s = frame.__scroll
+    local off = s and s.off or 0
+    if s then s.expanded = expanded and true or false end
+    if hidden - off > 0 then m.text:SetText(("+%d more"):format(hidden - off)) m:Show()
+    elseif off > 0 then m.text:SetText("to the top") m:Show()
+    elseif expanded then m.text:SetText("fewer") m:Show()
     else m.text:SetText("") m:Hide() end
     -- A footer with nothing in it is not drawn (round 005 play: an empty
     -- band under the quest list).
@@ -372,7 +470,8 @@ end
 -- panel open or closed.
 function Summon.Mouse(frame, on)
     local h = frame.__header
-    if h then h.pin:EnableMouse(on); h.close:EnableMouse(on); h.size:EnableMouse(on) end
+    if h then h.pin:EnableMouse(on); h.close:EnableMouse(on); h.size:EnableMouse(on)
+        h.fold:EnableMouse(on); h.strip:EnableMouse(on) end
     for _, c in ipairs(frame.__chips or {}) do c:EnableMouse(on) end
     local f = frame.__footer
     if f then
@@ -413,6 +512,10 @@ function Summon.Resize(c)
     c.k = k
     c.frame:SetScale(k)   -- lint:allow R3 a constant from Summon.SIZES, never a unit value
     for _, line in ipairs(c.frame.__lines or {}) do line:SetHeight(Scale.Hairline() / k) end
+    if c.bar then
+        c.bar:SetScale(k)   -- lint:allow R3 a constant from Summon.SIZES, never a unit value
+        for _, line in ipairs(c.bar.__lines or {}) do line:SetHeight(Scale.Hairline() / k) end
+    end
     if c.header and c.header.size then c.header.size.text:SetText(size:sub(1, 1):upper()) end
 end
 
@@ -436,7 +539,7 @@ function Summon.SetSize(key, word)
     Summon.Resize(c)
     Summon.Home(c)
     Summon.Layout()
-    if c.open and c.resized then c.resized() end
+    if c.open and not c.folded and c.resized then c.resized() end
     return size
 end
 
@@ -715,9 +818,89 @@ function Summon.Span(side)
     return H + top - Summon.Floor(side)
 end
 
+-- ---------------------------------------------------------------------------
+-- Folded: a panel's header alone
+-- ---------------------------------------------------------------------------
+-- 2027-01-01 (Mykel): "eventually we will need collapsable versions of these
+-- panels"; "features is really MyUI home and should never be fully offscreen.
+-- we need the XS version". Folded, a panel is a bar as tall as a header, in
+-- the panel's place in the column, with the one thing worth knowing on it
+-- (spec.summary). The panel itself is put away as if closed, so the map gives
+-- the minimap back and nothing keeps itself current unseen.
+--
+-- The HOME panel (spec.home) folds where another would close.
+
+--- Is this panel to be folded when it comes back? The home panel is, unless
+-- its player is new or left it open.
+local function FoldedAt(c)
+    local was = ns.db and ns.db.folded and ns.db.folded[c.key]
+    if was == nil and c.home then return ns.db ~= nil and ns.db.start ~= "light" end
+    return was == true
+end
+
+local function KeepFold(c, on)
+    if not ns.db then return end
+    ns.db.folded = ns.db.folded or {}
+    ns.db.folded[c.key] = on
+end
+
+--- What stands in the column for a panel: itself, or its bar.
+function Summon.FrameOf(c)
+    return c.folded and c.bar or c.frame
+end
+
+local function BuildBar(c)
+    local bar = CreateFrame("Button", nil, UIParent)
+    Summon.Depth(bar)
+    bar:SetSize(U(Summon.WIDTH), U(Summon.HEADER_H))
+    Summon.Surface(bar)
+    bar.title = ns.Frames.Text(bar, 10, "textDim", "LEFT")
+    bar.title:SetPoint("LEFT", bar, "LEFT", U(Summon.PAD), 0)
+    bar.close = CloseButton(bar)
+    bar.close:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -U(Summon.PAD - 2), -U(6))
+    bar.unfold = FoldButton(bar, true)
+    if c.home then
+        bar.close:Hide()      -- home stays
+        bar.unfold:SetPoint("CENTER", bar.close, "CENTER")
+    else
+        bar.unfold:SetPoint("RIGHT", bar.close, "LEFT", -U(6), 0)
+    end
+    bar.pin = PinButton(bar)
+    bar.pin:SetPoint("RIGHT", bar.unfold, "LEFT", -U(6), 0)
+    bar.says = ns.Frames.Text(bar, 10, "textPrimary", "RIGHT")
+    bar.says:SetPoint("RIGHT", bar.pin, "LEFT", -U(6), 0)
+    bar:SetScript("OnClick", function() c:Unfold() end)
+    bar.unfold:SetScript("OnClick", function() c:Unfold() end)
+    bar.pin:SetScript("OnClick", function() c:SetPinned(not c:IsPinned()) end)
+    bar.close:SetScript("OnClick", function()
+        c:SetPinned(false)
+        c:Close("button")
+    end)
+    bar:Hide()
+    c.bar = bar
+    Summon.Resize(c)
+    return bar
+end
+
+--- Write a folded panel's bar. Safe to call for any panel, at any time.
+function Summon.PaintBar(c)
+    if not (c and c.open and c.folded and c.bar) then return false end
+    local says, wants
+    if c.summary then says, wants = c.summary() end
+    c.bar.title:SetText(c.title)
+    c.bar.says:SetText(says or "")
+    c.bar.says:SetTextColor(Palette.Get(wants and "notifAmber" or "textPrimary"))
+    return true
+end
+
 -- What a panel needs: its chrome, its row height, its counts.
 local function Measure(c)
     local m = { fixed = c.want == nil }
+    if c.folded then
+        m.fixed = true
+        m.chrome, m.rowH, m.want, m.prefer, m.min = U(Summon.HEADER_H) * c.k, 1, 0, 0, 0
+        return m
+    end
     if m.fixed then
         m.chrome = (c.frame:GetHeight() or 0) * c.k
         m.rowH, m.want, m.prefer, m.min = 1, 0, 0, 0
@@ -815,7 +998,9 @@ function Summon.Layout()
         end
     end
     -- On the right the notifications come last: under the features.
+    -- Home comes before the lists, whose heights change: it stays put.
     local function Order(c)
+        if c.home then return 0.5 end
         if c.key == "history" and c.dock == "right" then return 7 end
         return c.order or 0
     end
@@ -844,7 +1029,9 @@ function Summon.Layout()
     end
     local order = {}
     for _, col in pairs(columns) do
-        for _, c in ipairs(col) do if c.refresh then order[#order + 1] = c end end
+        for _, c in ipairs(col) do
+            if c.folded then Summon.PaintBar(c) elseif c.refresh then order[#order + 1] = c end
+        end
     end
     table.sort(order, byOrder)
     for _, c in ipairs(order) do pcall(c.refresh) end
@@ -853,13 +1040,14 @@ function Summon.Layout()
         local point, ox, oy = Summon.Origin(side)
         local prev
         for _, c in ipairs(col) do
-            c.frame:ClearAllPoints()
+            local f = Summon.FrameOf(c)
+            f:ClearAllPoints()
             if prev then
                 local edge = side == "left" and "LEFT" or "RIGHT"
-                c.frame:SetPoint("TOP" .. edge, prev.frame, "BOTTOM" .. edge, 0, -U(Summon.DOCK_GAP) / c.k)
+                f:SetPoint("TOP" .. edge, Summon.FrameOf(prev), "BOTTOM" .. edge, 0, -U(Summon.DOCK_GAP) / c.k)
             else
                 -- A frame's offsets are in its own scale.
-                c.frame:SetPoint(point, UIParent, point, ox / c.k, oy / c.k)
+                f:SetPoint(point, UIParent, point, ox / c.k, oy / c.k)
             end
             prev = c
         end
@@ -886,6 +1074,9 @@ function Summon.Attach(spec)
                 order = spec.order, refresh = spec.refresh,
                 -- How it shares its column (Summon.Share); none: a fixed size.
                 rowH = spec.rowH, want = spec.want, prefer = spec.prefer, min = spec.min,
+                -- Folded (Summon.FrameOf), and the panel that never goes.
+                title = spec.title or spec.key, summary = spec.summary, home = spec.home, folded = false,
+                scrolled = spec.scrolled,
                 chrome = spec.chrome, expanded = spec.expanded, resized = spec.resized,
                 -- Its alpha is the reveal engine's, under this name.
                 entry = spec.entry }
@@ -906,14 +1097,58 @@ function Summon.Attach(spec)
         local pin = self.header and self.header.pin
         if not pin then return end
         local on = self:IsPinned()
-        pin.text:SetText(on and "pinned" or "pin")
-        pin.text:SetTextColor(Palette.Get(on and "notifAmber" or "textDim"))
+        for _, p in ipairs({ pin, self.bar and self.bar.pin }) do
+            p.text:SetText(on and "pinned" or "pin")
+            p.text:SetTextColor(Palette.Get(on and "notifAmber" or "textDim"))
+        end
     end
 
-    function c:Open()
-        if self.open then return true end
+    --- keep: it comes back by itself, folded if it was. Asked for, a panel
+    -- is always the whole of it.
+    function c:Open(keep)
+        if self.open then
+            if self.folded and not keep then return self:Unfold() end
+            return true
+        end
+        if keep and FoldedAt(self) then
+            self.open, self.folded, self.resume = true, true, nil
+            if not self.bar then BuildBar(self) end
+            self.bar:Show()
+            self:PaintPin()
+            Summon.Layout()
+            return true
+        end
+        self.folded = false
         if self.show() == false then return false end
         self.open, self.resume = true, nil
+        if not keep then KeepFold(self, false) end
+        self:PaintPin()
+        Summon.Layout()
+        return true
+    end
+
+    --- Down to its header. passing: for a fight only, not remembered.
+    function c:Fold(passing)
+        if not self.open then return false end
+        if not passing then KeepFold(self, true) end
+        if self.folded then return true end
+        self.folded = true
+        Summon.ScrollOff(self)
+        self.hide()
+        if not self.bar then BuildBar(self) end
+        self.bar:Show()
+        self:PaintPin()
+        Summon.Layout()
+        return true
+    end
+
+    function c:Unfold(passing)
+        if not (self.open and self.folded) then return false end
+        self.folded = false
+        if self.show() == false then self.folded = true return false end
+        if not passing then KeepFold(self, false) end
+        self.resume = nil
+        self.bar:Hide()
         self:PaintPin()
         Summon.Layout()
         return true
@@ -921,10 +1156,12 @@ function Summon.Attach(spec)
 
     function c:Close(why)
         if not self.open then return false end
-        self.open = false
         self.closedBy = why
+        if self.home then return self:Fold() end
+        self.open = false
         self.resume = why == "combat" or nil
-        self.hide()
+        Summon.ScrollOff(self)
+        if self.folded then self.bar:Hide() else self.hide() end
         Summon.Home(self)
         Summon.Layout()
         return true
@@ -947,6 +1184,9 @@ function Summon.Attach(spec)
 
     if c.header then
         c.header.pin:SetScript("OnClick", function() c:SetPinned(not c:IsPinned()) end)
+        c.header.fold:Show()
+        c.header.fold:SetScript("OnClick", function() c:Fold() end)
+        c.header.strip:SetScript("OnClick", function() c:Fold() end)
         c.header.size:Show()
         c.header.size:SetScript("OnClick", function() Summon.SetSize(c.key) end)
         c.header.close:SetScript("OnClick", function()
@@ -959,7 +1199,7 @@ function Summon.Attach(spec)
     -- a cinematic), with the frame still shown and about to come back; taking
     -- that for a close left panels up that neither key nor x could shut.
     c.frame:HookScript("OnHide", function(f)
-        if c.open and not f:IsShown() then c:Close("hidden") end
+        if c.open and not c.folded and not f:IsShown() then c:Close("hidden") end
     end)
     c:PaintPin()
     Summon.SyncEscape(c)
@@ -988,7 +1228,13 @@ end
 function Summon.OnCombat()
     Summon.turn = (Summon.turn or 0) + 1      -- nothing comes back mid-fight
     for _, c in pairs(Summon.all) do
-        if c.open and not c:IsPinned() then c:Close("combat") end
+        if c.open and not c:IsPinned() then
+            if not c.home then c:Close("combat")
+            elseif not c.folded then
+                c:Fold(true)
+                c.resume = true
+            end
+        end
     end
 end
 
@@ -1000,7 +1246,7 @@ Summon.BACK_FADE  = 0.8
 
 --- Fade an opening panel in slowly.
 function Summon.FadeIn(c)
-    if c.entry then
+    if c.entry and not c.folded then
         local e = ns.Registry.Get(c.entry)
         if e then e.slowIn = Summon.BACK_FADE end
         return
@@ -1008,12 +1254,13 @@ function Summon.FadeIn(c)
     -- Stepped by hand, not an Alpha animation: a panel holds other frames
     -- (the minimap) whose own alpha is not ours to animate.
     local start = ns.Reveal.Now()
+    local f = Summon.FrameOf(c)
     c.fading = start
-    c.frame:SetAlpha(0)
+    f:SetAlpha(0)
     local function step()
         if c.fading ~= start then return end
         local at = c.open and math.min((ns.Reveal.Now() - start) / Summon.BACK_FADE, 1) or 1
-        c.frame:SetAlpha(at)
+        f:SetAlpha(at)
         if at < 1 then C_Timer.After(0.02, step) else c.fading = nil end
     end
     C_Timer.After(0.02, step)
@@ -1027,31 +1274,28 @@ function Summon.AfterCombat()
         if Summon.turn ~= turn or InCombatLockdown() then return end
         for _, c in pairs(Summon.all) do
             if c.resume and not c.open then
+                if FoldedAt(c) and not c.bar then BuildBar(c) end
+                c.folded = FoldedAt(c)
                 Summon.FadeIn(c)
-                c:Open()
+                c:Open(true)
+            elseif c.resume and c.folded then
+                c:Unfold(true)
             end
             c.resume = nil
         end
     end)
 end
 
---- At login, a panel left pinned comes back open.
+--- At login what was open comes back, and the home panel always: a reload
+-- with every panel closed left an empty screen (Mykel, 2027-01-01).
 function Summon.Restore()
     local opened = {}
     local was = ns.db and ns.db.wasOpen or {}
     for key, c in pairs(Summon.all) do
-        if (DB()[key] == true or was[key] == true) and not c.open then
-            local ok, err = pcall(c.Open, c)
+        if (c.home or DB()[key] == true or was[key] == true) and not c.open then
+            local ok, err = pcall(c.Open, c, true)
             opened[#opened + 1] = key .. (ok and "" or (" failed: " .. tostring(err)))
         end
-    end
-    -- 2027-01-01 (Mykel, a reload with every panel closed): an empty screen
-    -- and nothing that says how to get anything back. Someone who started
-    -- light and has no key for the features panel gets it.
-    if #opened == 0 and ns.db and ns.db.start == "light" and ns.Features
-       and not (_G.GetBindingKey and _G.GetBindingKey("MYUI_FEATURES")) then
-        pcall(ns.Features.Open)
-        opened[1] = "features, as nothing else was"
     end
     -- Charon: pinned panels on the left did not come back at login.
     if ns.Dev then ns.Dev.Add("layout", "panels back: " .. table.concat(opened, ", ")) end
