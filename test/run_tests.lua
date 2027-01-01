@@ -4967,8 +4967,20 @@ do
            and M.panel:IsShown()
     end)())
     mock.runTimers()
-    check("  its ground redrawn: a zoom step and back on the next frame, ending where it was (Charon: blank)",
-          #mm.zooms == 2 and mm.zooms[1] ~= 3 and mm.zoom == 3, table.concat(mm.zooms, ","))
+    check("  its ground redrawn: a zoom step, held past the frame (Mykel: blank in an instance)",
+          #mm.zooms == 1 and mm.zoom ~= 3, table.concat(mm.zooms, ","))
+    mock.advance(ns, 0.2, 2)
+    check("    then back where it was", #mm.zooms == 2 and mm.zoom == 3, table.concat(mm.zooms, ","))
+    mock.advance(ns, 1.5, 15)
+    check("    and once more when it has surely faded in", #mm.zooms == 4 and mm.zoom == 3, table.concat(mm.zooms, ","))
+    check("    the player's own wheel wins over the step back", (function()
+        M.Redraw()
+        mm.zoom = 5
+        mock.advance(ns, 0.2, 2)
+        local kept = mm.zoom == 5
+        mm.zoom = 3
+        return kept
+    end)())
     mm.zoomed = nil
     check("  and the same key hands it back to its corner, as it was", (function()
         M.Toggle()
@@ -4996,17 +5008,19 @@ do
     end)())
     check("the ring is hidden while the map is out, stays hidden, and goes back with it", (function()
         local was, ring = _G.MinimapBackdrop, mock.frame({ name = "MinimapBackdrop", parent = mm, shown = true })
-        _G.MinimapBackdrop = ring
+        local compass = mock.frame({ objectType = "Texture", parent = ring, shown = true })
+        compass.EnableMouse = nil        -- a texture has no mouse
+        _G.MinimapBackdrop, _G.MinimapCompassTexture = ring, compass
         ring:SetAlpha(1)
         M.Toggle()
-        local gone = not ring:IsShown()
+        local gone = not ring:IsShown() and not compass:IsShown()
         ring:SetAlpha(1)
         ring:Show()
         mock.advance(ns, 1, 4)
         local still = not ring:IsShown() and ring:GetAlpha() == 0
         M.Toggle()
-        local back = ring:IsShown() and ring:GetAlpha() == 1
-        _G.MinimapBackdrop = was
+        local back = ring:IsShown() and ring:GetAlpha() == 1 and compass:IsShown()
+        _G.MinimapBackdrop, _G.MinimapCompassTexture = was, nil
         return gone and still and back, ("%s %s %s"):format(tostring(gone), tostring(still), tostring(back))
     end)())
     check("after a fight the map's panel fades in, and ends solid", (function()
@@ -5027,11 +5041,11 @@ do
         mock.advance(ns, 2, 8)
         local closed = #mm.zooms
         M.Toggle()
-        mock.advance(ns, 0.1, 1)
+        mock.advance(ns, 2, 20)
         mm.zooms = {}
         M.NewArea()
         M.NewArea()
-        mock.advance(ns, 0.2, 2)
+        mock.advance(ns, 0.4, 8)
         local first = #mm.zooms
         mock.advance(ns, 2, 8)
         local n, zoom = #mm.zooms, mm.zoom

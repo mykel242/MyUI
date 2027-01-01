@@ -152,7 +152,7 @@ end
 -- The ring and compass, and the zoom buttons.
 function Map.Furniture()
     local mm = _G.Minimap
-    return { _G.MinimapBackdrop, mm and mm.ZoomIn, mm and mm.ZoomOut, mm and mm.ZoomHitArea }
+    return { _G.MinimapBackdrop, _G.MinimapCompassTexture, mm and mm.ZoomIn, mm and mm.ZoomOut, mm and mm.ZoomHitArea }
 end
 
 --- Put the furniture out of sight; again on every tick, as it came back
@@ -162,15 +162,17 @@ end
 -- itself whenever the pointer is on the map.
 function Map.Bare()
     local furniture = Map.Furniture()
-    for i = 1, 4 do
+    for i = 1, 5 do
         local f = furniture[i]
         if f then
             if f:GetAlpha() ~= 0 then f:SetAlpha(0) end
             if f.EnableMouse and f:IsMouseEnabled() then f:EnableMouse(false) end
         end
     end
-    local ring = furniture[1]
-    if ring and ring:IsShown() then ring:Hide() end
+    for i = 1, 2 do      -- the ring's frame, and the ring itself
+        local ring = furniture[i]
+        if ring and ring:IsShown() then ring:Hide() end
+    end
 end
 
 --- Line the buttons up in the footer, right to left; remember where each was.
@@ -209,7 +211,7 @@ function Map.Gather()
     -- The furniture that only fits the corner.
     local mm = _G.Minimap
     local furniture = Map.Furniture()
-    for i = 1, 4 do   -- not ipairs: any of them may be missing
+    for i = 1, 5 do   -- not ipairs: any of them may be missing
         if furniture[i] then Map.kept[#Map.kept + 1] = Keep(furniture[i]) end
     end
     Map.Bare()
@@ -270,7 +272,7 @@ function Map.Build()
         show = function() return Map.Show() end,
         hide = function() Map.Hide() end,
         -- A minimap that changed size has no ground until it is redrawn.
-        resized = function() C_Timer.After(0, Map.Redraw) end,
+        resized = function() Map.RedrawSoon() end,
     })
     S.Mouse(panel, false)
     return panel
@@ -289,15 +291,39 @@ end
 -- stopped touching the player's zoom). A step and back again on the next
 -- frame: the ground is redrawn and the zoom the client saves is the one it
 -- had.
+--
+-- 2027-01-01 (Mykel, Mutation Chambers: blank on one visit, drawn on the
+-- next): "a step and back" used to happen within one frame, which the client
+-- can take for no change; and it ran once, as the map opened, when the
+-- minimap could still be hidden or clear. So the step is held a moment
+-- before it goes back, and an opening map asks again once it has faded in.
+Map.STEP_HELD = 0.1
+
 function Map.Redraw()
     local mm = _G.Minimap
     if type(mm) ~= "table" or not (mm.GetZoom and mm.SetZoom) then return false end
+    -- One at a time: a second would take the step for the player's zoom.
+    if Map.stepping then return true end
     local z = mm:GetZoom()
     if type(z) ~= "number" then return false end
     local levels = mm.GetZoomLevels and mm:GetZoomLevels() or 6
-    mm:SetZoom(z > 0 and z - 1 or math.min(z + 1, levels - 1))
-    mm:SetZoom(z)
+    local step = z > 0 and z - 1 or math.min(z + 1, levels - 1)
+    Map.stepping = true
+    mm:SetZoom(step)
+    C_Timer.After(Map.STEP_HELD, function()
+        Map.stepping = nil
+        -- Unless the player turned the wheel meanwhile.
+        if mm:GetZoom() == step then mm:SetZoom(z) end
+    end)
     return true
+end
+
+--- Redraw soon, and again once the map is surely up and visible.
+function Map.RedrawSoon()
+    C_Timer.After(0, Map.Redraw)
+    C_Timer.After(ns.Summon.BACK_FADE + 0.4, function()
+        if Map.open then Map.Redraw() end
+    end)
 end
 
 --- Take Blizzard's minimap into the panel, big. Its zoom is the player's:
@@ -316,7 +342,7 @@ function Map.Show()
     mm:ClearAllPoints()
     mm:SetPoint("CENTER", panel.area, "CENTER", 0, 0)
     mm:SetSize(Size(), Size())
-    C_Timer.After(0, Map.Redraw)
+    Map.RedrawSoon()
     Map.Gather()
     Map.open = true
     -- The minimap is adopted at rest (Clear: hidden, hideAtZero); this
