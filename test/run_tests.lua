@@ -3800,15 +3800,36 @@ do
 
     check("the player's keys click MyUI's buttons: every key on every command", (function()
         local o = mock.overrides
-        return o["1"] and o["1"].button == "MyUIActionButton1"
-           and o["2"] and o["2"].button == "MyUIActionButton2"
-           and o["BUTTON4"] and o["BUTTON4"].button == "MyUIActionButton2"
-           and o["ALT-1"] and o["ALT-1"].button == "MyUIActionA1"
-           and o["CTRL-1"] and o["CTRL-1"].button == "MyUIActionC1"
-           and o["ALT-CTRL-1"] and o["ALT-CTRL-1"].button == "MyUIActionAC1"
+        return o["1"] and o["1"].button == "MyUIActionButton1Key"
+           and o["2"] and o["2"].button == "MyUIActionButton2Key"
+           and o["BUTTON4"] and o["BUTTON4"].button == "MyUIActionButton2Key"
+           and o["ALT-1"] and o["ALT-1"].button == "MyUIActionA1Key"
+           and o["CTRL-1"] and o["CTRL-1"].button == "MyUIActionC1Key"
+           and o["ALT-CTRL-1"] and o["ALT-CTRL-1"].button == "MyUIActionAC1Key"
     end)())
     check("  a key fires its own slot whatever the display shows (ALT-1 -> slot 61, ALT not seen)",
-          _G[mock.overrides["ALT-1"].button]:GetAttribute("action") == 61)
+          _G[mock.overrides["ALT-1"].button]:GetAttribute("clickbutton"):GetAttribute("action") == 61)
+    check("  on press or release, as the player set it: a plain secure button, hearing both", (function()
+        for _, o in pairs(mock.overrides) do
+            local p = _G[o.button]
+            local b = p:GetAttribute("clickbutton")
+            local clicks
+            for _, c in ipairs(p.__calls) do if c.method == "RegisterForClicks" then clicks = c end end
+            if p.__template ~= "SecureActionButtonTemplate" or p:GetAttribute("type") ~= "click"
+               or p:GetAttribute("useOnKeyDown") ~= nil or b.__template ~= "ActionBarButtonTemplate"
+               or not clicks or clicks[1] ~= "AnyDown" or clicks[2] ~= "AnyUp" then return false, o.button end
+        end
+        return true
+    end)())
+    check("  letting go reaches a held spell; the drawn button shows the key", (function()
+        local p, seen = _G.MyUIActionButton1Key, {}
+        b1.SetButtonState = function(_, state) seen[#seen + 1] = state end
+        p.scripts.PostClick(p, "LeftButton", true)
+        p.scripts.PostClick(p, "LeftButton", false)
+        b1.SetButtonState = nil
+        return seen[1] == "PUSHED" and seen[2] == "NORMAL" and p:GetAttribute("typerelease") == "actionrelease"
+           and p:GetAttribute("useparent-action") and p:GetAttribute("useparent-pressAndHoldAction")
+    end)())
     check("  rebinding the same keys again is a no-op (no UPDATE_BINDINGS loop)", (function()
         local before = #header.__calls
         A.Bind()
@@ -3847,8 +3868,8 @@ do
     mock.known.vehicleui = nil
     mock.UpdateStateDrivers()
     check("  and leaving it brings the bar and the keys back", shown("1")
-          and mock.overrides["1"] and mock.overrides["1"].button == "MyUIActionButton1"
-          and mock.overrides["ALT-CTRL-1"] and mock.overrides["ALT-CTRL-1"].button == "MyUIActionAC1")
+          and mock.overrides["1"] and mock.overrides["1"].button == "MyUIActionButton1Key"
+          and mock.overrides["ALT-CTRL-1"] and mock.overrides["ALT-CTRL-1"].button == "MyUIActionAC1Key")
 
     -- Blizzard's bars, as the client has them: dragging a spell shows them all.
     local blz = {}

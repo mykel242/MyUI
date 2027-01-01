@@ -10,7 +10,8 @@
 -- (stance, stealth and skyriding bonus bars), exactly as Blizzard's bar 1 does.
 --
 -- The player's keybinds move onto these buttons as override bindings: every
--- key bound to ACTIONBUTTON3 clicks MyUI's bar-1 button 3, every key bound to
+-- key bound to ACTIONBUTTON3 clicks MyUI's bar-1 button 3 (through the button
+-- behind it, MakePress), every key bound to
 -- MULTIACTIONBAR1BUTTON3 clicks MyUI's button 3 of that page. Each row is
 -- fixed to its slots, so a key always fires the slot it always fired -- also
 -- when the display has not seen the modifier (round 004 play: mouse buttons
@@ -466,7 +467,7 @@ function Actions.Bind()
     for _, id in ipairs(Actions.order) do
         for i, b in ipairs(Actions.rows[id]) do
             for _, key in ipairs({ _G.GetBindingKey(Actions.Command(b.__myuiBar, i)) }) do
-                list[#list + 1] = { key, b:GetName() }
+                list[#list + 1] = { key, b.__myuiPress:GetName() }
             end
         end
     end
@@ -510,6 +511,31 @@ local function MakeButton(header, name, bar, i, action)
     return b
 end
 
+--- What the keys click: a plain secure button behind the one drawn.
+-- 2027-01-01 (Mykel: "default bars the buttons activate on key pressed - ours
+-- seems to be bound to key released"). An override binding reaches a button as
+-- a click, and ActionBarButtonTemplate takes every click for the mouse's,
+-- which acts on release whatever the player's setting (TriggerSecureClick,
+-- ActionButton.lua, 12.1.7.71586). A plain SecureActionButton takes it for a
+-- key and follows ActionButtonUseKeyDown, as Blizzard's own bars do. It then
+-- clicks the drawn button, so paging and flyouts stay Blizzard's code.
+-- Letting go is passed on for spells that are held (empowered ones).
+local function MakePress(b)
+    local p = CreateFrame("Button", b:GetName() .. "Key", b, "SecureActionButtonTemplate")
+    p:SetAllPoints(b)
+    p:EnableMouse(false)        -- the mouse is the drawn button's
+    p:RegisterForClicks("AnyDown", "AnyUp")
+    p:SetAttribute("type", "click")
+    p:SetAttribute("clickbutton", b)
+    p:SetAttribute("typerelease", "actionrelease")
+    p:SetAttribute("useparent-action", true)
+    p:SetAttribute("useparent-pressAndHoldAction", true)
+    -- The key is not on the drawn button any more: show it going down.
+    p:SetScript("PostClick", function(_, _, down) b:SetButtonState(down and "PUSHED" or "NORMAL") end)
+    p:SetScript("OnHide", function() b:SetButtonState("NORMAL") end)
+    b.__myuiPress = p
+end
+
 local function MakeLabel(header, text)
     local label = header:CreateFontString(nil, "OVERLAY")
     label:SetFont(ns.Frames.FONT, U(10), "")
@@ -545,6 +571,7 @@ function Actions.Build()
     Actions.rows["1"] = {}
     for i = 1, n do
         local b = MakeButton(header, "MyUIActionButton" .. i, "ACTIONBUTTON", i, i)
+        MakePress(b)
         header:SetFrameRef("1-" .. i, b)
         Actions.rows["1"][i] = b
     end
@@ -556,6 +583,7 @@ function Actions.Build()
             Actions.rows[page.id] = {}
             for i = 1, n do
                 local b = MakeButton(header, "MyUIAction" .. page.name .. i, f.bar, i, f.offset + i)
+                MakePress(b)
                 header:SetFrameRef(page.id .. "-" .. i, b)
                 b:Hide()
                 Actions.rows[page.id][i] = b
