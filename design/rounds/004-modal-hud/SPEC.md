@@ -850,9 +850,9 @@ it used to leave 1.5 s after the pointer did, or 10 s after opening). Combat put
 away and brings it back 2 s after the fight, fading in over 0.8 s. Pinned (amber "pinned"), it stays through combat too. What was open
 comes back after `/reload`, pinned or not.
 **Folded** (2027-01-01, Mykel: "collapsable versions of these panels"): the dash in a header, or a click on its title
-side, leaves a bar in the panel's place, in three columns, the same on every bar: its name; one thing worth knowing; and
-pin and × while the pointer is on it ("pinned" stays). The map keeps its own header instead: zone,
-coordinates and every button where they were ("· mail" when there is some). Quests: what is ready (amber), else the
+side, leaves a bar in the panel's place, its name at the left edge and one thing worth knowing at the right;
+pointed at, pin and × stand there instead. The map: the zone for its name ("· mail" when there is some) and the
+coordinates. Quests: what is ready (amber), else the
 quest the arrow follows, else how many. Notifications: how many are new after
 its name, and the latest with its kind's mark, dim once seen. Pointing at Notifications or Quests lists the first eight on
 a card beside the bar, each with its mark and, for notifications, its kind in a word and its age. Online:

@@ -5224,14 +5224,20 @@ do
             return there and not c.bar.close:IsShown() and not c.bar.pin:IsShown()
         end)())
         c:SetPinned(true)
-        check("  but a pin stays in sight", c.bar.pin:IsShown() and not c.bar.close:IsShown())
+        check("  a pin is no exception, and what it says steps aside for them", not c.bar.pin:IsShown() and c.bar.says:IsShown()
+              and (function()
+                  c.bar.Buttons(true)
+                  local aside = not c.bar.says:IsShown() and not c.bar.mark:IsShown()
+                  c.bar.Buttons(false)
+                  return aside and c.bar.mark:IsShown()
+              end)())
         c:SetPinned(false)
         ns.Social.Open()
         Sm.all.social:Fold()
         local function X(b) return select(4, b.says:GetPoint(1)), select(4, b.pin:GetPoint(1)) end
         local x1, p1 = X(c.bar)
         local x2, p2 = X(Sm.all.social.bar)
-        check("  the same columns on every bar", x1 == x2 and p1 == p2 and x1 == Scale.U(Sm.BAR_SAYS))
+        check("  the same columns on every bar", x1 == x2 and p1 == p2 and x1 == -Scale.U(Sm.PAD))
         ns.Switches.Set("social", false)
         check("a folded panel's feature turned off takes its bar away", not Sm.all.social.open and not Sm.all.social.bar:IsShown())
         ns.Switches.Set("social", true)
@@ -5261,19 +5267,20 @@ do
             local wasMM = _G.Minimap
             _G.Minimap = _G.Minimap or mock.frame({ name = "Minimap", shown = true })
             M.summon:Open()
-            local h, open = M.panel.__header, {}
-            for _, k in ipairs({ "title", "size", "pin", "fold", "close" }) do open[k] = select(4, h[k]:GetPoint(1)) end
+            local wasP = M.Where
+            M.Where = function() return "Testville", "37.4, 92.5" end
             M.summon:Fold()
-            local bar, same = M.summon.bar, true
-            for k, x in pairs(open) do same = same and bar[k]:IsShown() == h[k]:IsShown() and select(4, bar[k]:GetPoint(1)) == x end
-            check("folded, the map is its own header: the zone, the place, the same buttons in the same spots",
-                  same and bar.title:GetText() == "Testville" and bar.where:GetText() == M.panel.where:GetText()
-                  and bar.size.text:GetText() == h.size.text:GetText())
+            local bar = M.summon.bar
+            check("folded, the map says where you are like any other bar", bar.title:GetText() == "Testville"
+                  and bar.says:GetText() == "37.4, 92.5" and not bar.close:IsShown())
             _G.HasNewMail = function() return true end
+            M.Where = function() return "Testville", "40.0, 90.0" end
             mock.advance(ns, M.TICK * 2, 4)
-            check("  kept current, and it tells of mail", bar.title:GetText() == "Testville \194\183 mail", bar.title:GetText())
-            bar.fold:Click()
-            check("  its dash opens the map again", M.open == true)
+            check("  kept current, and it tells of mail", bar.title:GetText() == "Testville \194\183 mail"
+                  and bar.says:GetText() == "40.0, 90.0", bar.title:GetText())
+            bar:Click()
+            check("  a click opens the map again", M.open == true)
+            M.Where = wasP
             M.summon:Close("asked")
             _G.Minimap = wasMM
             _G.HasNewMail, _G.GetMinimapZoneText = wasMail, wasZone
