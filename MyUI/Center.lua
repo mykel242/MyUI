@@ -273,7 +273,7 @@ function Center.Rows(limit)
             if prefix then last.parts[#last.parts + 1] = rest end
         else
             if limit and #out >= limit then break end
-            out[#out + 1] = { key = key, kind = e.kind, at = e.at, name = e.name, sub = e.sub,
+            out[#out + 1] = { key = key, kind = e.kind, at = e.at, name = e.name, sub = e.sub, quality = e.quality,
                               prefix = prefix, parts = { rest }, count = e.count or 1, n = 1,
                               entries = { e } }
         end
@@ -300,7 +300,8 @@ function Center.Summary()
     -- The latest by name, as its row has it, with its kind's mark.
     local last = Center.Rows(1)[1]
     if not last then return "Nothing yet", "textDim" end
-    return tostring(last.name or ""), n == 0 and "textDim" or nil, ns.Toast.HUES[last.kind], n > 0 and n or nil
+    return tostring(last.name or ""), n == 0 and "textDim" or nil, ns.Toast.HUES[last.kind], n > 0 and n or nil,
+           n > 0 and last.quality or nil
 end
 
 --- What a notification is, in a word.
@@ -322,7 +323,7 @@ function Center.Peek(limit)
     for _, r in ipairs(rows) do
         local at = tonumber(r.at) or now
         if news and at <= (db.seen or 0) then break end
-        out[#out + 1] = { mark = ns.Toast.HUES[r.kind],
+        out[#out + 1] = { mark = ns.Toast.HUES[r.kind], quality = r.quality,
                           text = tostring(r.name or "") .. ((r.count or 1) > 1 and (" x" .. r.count) or ""),
                           note = ("%s %s"):format(Center.WordOf(r), ns.Toast.FormatAge(now - at)) }
     end
@@ -366,6 +367,7 @@ function Center.Refresh()
             row:Show()
             row.dot:SetHue(ns.Toast.HUES[e.kind] or "textDim")
             row.name:SetText(tostring(e.name or ""))
+            ns.Toast.Tint(row.name, e.quality)
             row.count:SetText((e.count or 1) > 1 and ("x" .. e.count) or "")
             row.age:SetText(ns.Toast.FormatAge(now - (tonumber(e.at) or now)))
         end
@@ -374,6 +376,7 @@ function Center.Refresh()
         local row = panel.rows[1]
         row.dot:SetHue("textDim")
         row.name:SetText("Nothing yet")
+        ns.Toast.Tint(row.name)
         row.count:SetText("")
         row.age:SetText("")
         row:Show()

@@ -100,7 +100,7 @@ end
 
 --- Record one notification. Every rail item lands here, including the ones the
 -- rail declines to announce and the ones it later drops.
-function Log.Add(kind, name, count, sub)
+function Log.Add(kind, name, count, sub, quality)
     local db = Log.db
     if not db then
         return nil
@@ -111,6 +111,7 @@ function Log.Add(kind, name, count, sub)
         name  = name,
         count = tonumber(count) or 1,
         sub   = sub,
+        quality = quality,      -- an item's, for its colour
     }
     table.insert(db.entries, 1, entry)
     Log.Trim()

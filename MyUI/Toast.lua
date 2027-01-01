@@ -198,6 +198,23 @@ local function FreeFrame()
     return nil
 end
 
+--- An item's name in its quality's colour, Blizzard's own, the player's
+-- choice of them included (Mykel, 2027-01-01: "so i can pick out those sweet
+-- purples quicker"). From uncommon up: the rest is plain text. nil for none.
+function Toast.QualityColor(quality)
+    if type(quality) ~= "number" or quality < 2 then return nil end
+    local c = ns.Sources.API("ColorManager.GetColorDataForItemQuality", quality)
+    if type(c) ~= "table" then c = type(_G.ITEM_QUALITY_COLORS) == "table" and _G.ITEM_QUALITY_COLORS[quality] end
+    if type(c) ~= "table" or type(c.r) ~= "number" then return nil end
+    return c.r, c.g, c.b
+end
+
+--- Colour a text so, or in `hue` (a palette name) when it has no quality.
+function Toast.Tint(text, quality, hue)
+    local r, g, b = Toast.QualityColor(quality)
+    if r then text:SetTextColor(r, g, b, 1) else text:SetTextColor(Palette.Get(hue or "textPrimary")) end
+end
+
 local function Paint(f)
     local item = f.item
     local hue = Toast.HUES[item.kind]
@@ -206,6 +223,7 @@ local function Paint(f)
     f.icon:SetTexture(item.icon or Toast.ICONS[item.kind])
     f.label:SetText(item.label or Toast.LABELS[item.kind])
     f.name:SetText(Toast.Label(item))
+    Toast.Tint(f.name, item.quality)
 end
 
 --- Repaint every live toast now.
@@ -242,8 +260,8 @@ local function Remove(item)
 end
 
 --- Into the history without a card: worth finding later, not worth a look now.
-function Toast.Note(kind, name, count, sub)
-    if ns.Log and ns.Log.Add then ns.Log.Add(kind, name, count, sub) end
+function Toast.Note(kind, name, count, sub, look)
+    if ns.Log and ns.Log.Add then ns.Log.Add(kind, name, count, sub, look and look.quality) end
     if ns.Center and ns.Center.Changed then ns.Center.Changed() end
 end
 
@@ -258,11 +276,11 @@ function Toast.Add(kind, name, count, sub, look)
         kind = kind, name = name or kind, count = tonumber(count) or 1,
         sub = sub, at = ns.Reveal.Now(),
         icon = look and look.icon, label = look and look.label,
-        sound = look and look.sound,
+        sound = look and look.sound, quality = look and look.quality,
     }
     -- The record first, unconditionally.
     if ns.Log and ns.Log.Add then
-        ns.Log.Add(kind, item.name, item.count, sub)
+        ns.Log.Add(kind, item.name, item.count, sub, item.quality)
     end
     Toast.Speak(item)
     return item
@@ -275,7 +293,7 @@ function Toast.Bump(item, count)
     count = tonumber(count) or 1
     item.count = (item.count or 1) + count
     if ns.Log and ns.Log.Add then
-        ns.Log.Add(item.kind, item.name, count, item.sub)
+        ns.Log.Add(item.kind, item.name, count, item.sub, item.quality)
     end
     local f = FrameFor(item)
     if f then

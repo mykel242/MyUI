@@ -1416,9 +1416,10 @@ do
     run("loot blue")
     check("/myui loot blue: green and materials go to the history only", (function()
         local a, al = Loot(2005, 2, 0, false)
+        local green = ns.Log.db.entries[1].quality == 2
         local b, bl = Loot(2006, 1, 7, true)
         local c = Loot(2007, 3, 0, false)
-        return a == 0 and al == 1 and b == 0 and bl == 1 and c == 1
+        return green and a == 0 and al == 1 and b == 0 and bl == 1 and c == 1
     end)())
     check("Blizzard's alert for a currency MyUI just showed adds nothing", (function()
         _G.C_Item.GetItemInfoInstant = nil
@@ -5305,6 +5306,32 @@ do
         check("  its header says what came in, its kind and how many", c.bar.says:GetText() == "One"
               and c.bar.mark:IsShown() and c.bar.mark.shape == "diamond"
               and c.bar.title:GetText() == "Notifications \194\183 1", c.bar.title:GetText())
+        do
+            -- Mykel: "so i can pick out those sweet purples quicker".
+            local wasC = _G.ITEM_QUALITY_COLORS
+            _G.ITEM_QUALITY_COLORS = { [4] = { r = 0.64, g = 0.21, b = 0.93 } }
+            local function Purple(t) local r, g, b = unpack(t.__textColor or {}) r, g, b = r or 0, g or 0, b or 0 return near(r, 0.64) and near(g, 0.21) and near(b, 0.93) end
+            mock.itemQuality[4401] = 4
+            local look = ns.Sources.ItemLook(4401)
+            ns.Toast.Clear()
+            local it = ns.Toast.Add("blue", "Testblade", 1, nil, look)
+            ns.Log.db.entries[1].at = ns.Log.Now()
+            C.Changed()
+            local card
+            for _, f in ipairs(ns.Toast.pool) do if f.item == it then card = f end end
+            check("an epic's name is purple on its card and on the folded bar", look.quality == 4 and card and Purple(card.name)
+                  and c.bar.says:GetText() == "Testblade" and Purple(c.bar.says))
+            c.bar.scripts.OnEnter(c.bar)
+            check("  and on the card beside the bar, the next name plain", Purple(Sm.card.rows[1].text)
+                  and not Purple(Sm.card.rows[2].text))
+            c.bar.scripts.OnLeave(c.bar)
+            check("  it is kept with the entry, for the list", ns.Log.db.entries[1].quality == 4 and C.Rows()[1].quality == 4)
+            check("  an item not loaded yet: its link says", ns.Sources.ItemLook(999111, "|cnIQ4:|Hitem:999111|h[X]|h|r").quality == 4)
+            check("  white and grey stay plain", ns.Toast.QualityColor(1) == nil and ns.Toast.QualityColor(0) == nil)
+            table.remove(ns.Log.db.entries, 1)
+            ns.Toast.Clear()
+            _G.ITEM_QUALITY_COLORS = wasC
+        end
         ns.Log.Add("violet", "Online: Aria")
         ns.Log.db.entries[1].at = ns.Log.Now()
         C.Changed()

@@ -1011,6 +1011,7 @@ function Summon.ShowCard(c)
         if e then
             r.dot:SetHue(e.mark or "textDim")
             r.text:SetText(e.text or "")
+            ns.Toast.Tint(r.text, e.quality)
             r.note:SetText(e.note or "")
             r:Show()
         else
@@ -1042,15 +1043,15 @@ function Summon.PaintBar(c)
     if not (c and c.open and c.folded and c.bar) then return false end
     -- What it says; its colour: amber for something to do, dim for nothing
     -- new; its kind, as the panel marks it; and how many are new.
-    local says, hue, mark, new
-    if c.summary then says, hue, mark, new = c.summary() end
+    local says, hue, mark, new, quality
+    if c.summary then says, hue, mark, new, quality = c.summary() end
     local bar = c.bar
     bar.title:SetText((c.names and c.names() or c.title) .. (new and (" \194\183 " .. (new > 99 and "99+" or new)) or ""))
     bar.kind = mark
     if mark then bar.mark:SetHue(mark) end
     if Summon.card and Summon.card.of == c then Summon.ShowCard(c) end
     bar.says:SetText(says or "")
-    bar.says:SetTextColor(Palette.Get(hue or "textPrimary"))
+    ns.Toast.Tint(bar.says, quality, hue)
     local room = U(Summon.WIDTH - 2 * Summon.PAD - 2 * Summon.GAP) - Fit(bar.title, U(Summon.BAR_TITLE))
     Fit(bar.says, room - (mark and U(Summon.DOT + Summon.GAP) or 0))
     bar.Buttons(bar:IsMouseOver())

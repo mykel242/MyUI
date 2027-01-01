@@ -164,6 +164,8 @@ function M.frame(spec)
     }) do
         f[method] = setter(method)
     end
+    local recorded = f.SetTextColor
+    f.SetTextColor = function(self, ...) f.__textColor = { ... } return recorded(self, ...) end
 
     f.__shown = spec.shown or false
     f.Show    = function() f.__shown = true;  log("Show") end

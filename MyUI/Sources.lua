@@ -267,9 +267,14 @@ function Sources.SetLoot(word)
     return Sources.LOOT_NAMES[q]
 end
 
---- How an item's toast looks: its own icon.
-function Sources.ItemLook(id)
-    return { icon = id and API("C_Item.GetItemIconByID", id) or nil }
+--- How an item's toast looks: its own icon, and its quality. Where the client
+-- has not loaded the item yet, its link still says the quality.
+function Sources.ItemLook(id, link)
+    local quality = id and API("C_Item.GetItemQualityByID", id)
+    if type(quality) ~= "number" then
+        quality = type(link) == "string" and not ns.Compat.IsSecret(link) and tonumber(link:match("|cnIQ(%d+):")) or nil
+    end
+    return { icon = id and API("C_Item.GetItemIconByID", id) or nil, quality = quality }
 end
 
 local function OnLoot(text, guid)
@@ -282,9 +287,9 @@ local function OnLoot(text, guid)
     end
     local verdict = Sources.LootVerdict(id)
     if verdict == "speak" then
-        ns.Toast.Add("blue", name, count, nil, Sources.ItemLook(id))
+        ns.Toast.Add("blue", name, count, nil, Sources.ItemLook(id, text))
     elseif verdict == "log" then
-        ns.Toast.Note("blue", name, count)
+        ns.Toast.Note("blue", name, count, nil, Sources.ItemLook(id, text))
     end
 end
 
@@ -293,7 +298,7 @@ local function OnRollWon(link, quantity)
     if not name then
         return
     end
-    ns.Toast.Add("blue", name, tonumber(quantity) or count, nil, Sources.ItemLook(id))
+    ns.Toast.Add("blue", name, tonumber(quantity) or count, nil, Sources.ItemLook(id, link))
 end
 
 -- ---------------------------------------------------------------------------
@@ -674,7 +679,7 @@ function Sources.OnLootToast(what, link, quantity, _, _, personal)
         if what == "item" then
             local id, name, count = Sources.ParseLoot(link)
             if name and not JustLogged(name) and Sources.LootVerdict(id) == "speak" then
-                ns.Toast.Add("blue", name, math.max(quantity, count or 1), nil, Sources.ItemLook(id))
+                ns.Toast.Add("blue", name, math.max(quantity, count or 1), nil, Sources.ItemLook(id, link))
             end
             return
         end
