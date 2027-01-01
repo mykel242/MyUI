@@ -26,7 +26,7 @@ ns.Map = Map
 -- Round 005 play: "put the map at the top of the right stack and match the
 -- width" -- docked first on the right, the panels' one width.
 Map.WIDTH = ns.Summon.WIDTH
-Map.ALPHA = 0.85        -- the world shows through a little
+Map.ALPHA = 1           -- solid: below 1 there is no ground indoors (Reveal.CHANNELS.map)
 Map.TICK  = 0.5
 
 local function API(path, ...) return ns.Sources.API(path, ...) end

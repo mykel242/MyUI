@@ -83,8 +83,10 @@ Reveal.CHANNELS = {
     -- macro picked up) -- the action bar shows every page to drop it on.
     assign  = 1.0,
     quests  = 1.0,
-    -- Round 005: the map on a key (Map.lua) -- the world shows through.
-    map     = 0.85,
+    -- Round 005: the map on a key (Map.lua). It was 0.85, for the world to
+    -- show through -- but indoors the client draws no ground at any alpha
+    -- below 1 (Mykel, 2027-01-01: gone on walking into an inn, back outside).
+    map     = 1.0,
     -- 2026-11-23: group frames set to "always" for the current role.
     always  = 1.0,
 }

@@ -4973,6 +4973,9 @@ do
     check("    then back where it was", #mm.zooms == 2 and mm.zoom == 3, table.concat(mm.zooms, ","))
     mock.advance(ns, 1.5, 15)
     check("    and once more when it has surely faded in", #mm.zooms == 4 and mm.zoom == 3, table.concat(mm.zooms, ","))
+    check("the map settles at alpha 1 exactly: below it the client draws no ground indoors",
+          ns.Reveal.CHANNELS.map == 1 and M.ALPHA == 1 and M.panel:GetAlpha() == 1
+          and (not Registry.Get("MinimapMap") or Registry.Get("MinimapMap").target == 1))
     check("    the player's own wheel wins over the step back", (function()
         M.Redraw()
         mm.zoom = 5
