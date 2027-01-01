@@ -5057,6 +5057,47 @@ do
         ns.Quests.Close()
         return a == "online" and b == "quests"
     end)())
+    -- Mykel, 2027-01-01: bags opened by MyUI's call would not let an item be
+    -- used ("blocked from an action only available to the Blizzard UI").
+    do
+        local C = ns.Center
+        local wasAll, wasBtn, wasC = _G.OpenAllBags, _G.MainMenuBarBackpackButton, _G.InCombatLockdown
+        local called = false
+        _G.OpenAllBags = function() called = true end
+        _G.MainMenuBarBackpackButton = mock.frame({ name = "MainMenuBarBackpackButton", shown = true })
+        C.filter = nil
+        ns.Log.Clear()
+        Feed.Add("violet", "Online: Aria")
+        Feed.Add("blue", "Pebble")
+        C.Open()
+        local loot, other
+        for _, r in ipairs(C.panel.rows) do
+            r.GetRect = function() return 100, 200, 300, 20 end
+            if r.entry and r.entry.kind == "blue" then loot = r elseif r.entry then other = r end
+        end
+        check("a loot row never opens the bags by MyUI's own call", C.ClickRow(loot.entry, "LeftButton") == nil and not called)
+        check("  pointed at, Blizzard's backpack button is under the pointer", C.ArmBags(loot) and C.bags:IsShown()
+              and C.bags:GetAttribute("*clickbutton1") == _G.MainMenuBarBackpackButton
+              and C.bags:GetParent() == _G.UIParent and select(2, C.bags:GetPoint(1)) == _G.UIParent)
+        C.bags.scripts.PreClick(C.bags)
+        local opens = C.bags:GetAttribute("*type1")
+        local wasF = _G.ContainerFrameCombinedBags
+        _G.ContainerFrameCombinedBags = mock.frame({ name = "ContainerFrameCombinedBags", shown = true })
+        C.bags.scripts.PreClick(C.bags)
+        check("  a click opens them; bags already open stay open", opens == "click" and C.bags:GetAttribute("*type1") == nil)
+        _G.ContainerFrameCombinedBags = wasF
+        C.bags.scripts.OnEvent(C.bags, "PLAYER_REGEN_DISABLED")
+        check("  a fight takes it away", not C.bags:IsShown())
+        _G.InCombatLockdown = function() return true end
+        check("  and it does not come in one, nor over other rows", not C.ArmBags(loot))
+        _G.InCombatLockdown = wasC
+        check("  a login row has none", not C.ArmBags(other))
+        C.ArmBags(loot)
+        C.bags.scripts.PostClick(C.bags, "RightButton")
+        check("  right-click still clears the row", #C.Rows() == 1 and C.Rows()[1].name ~= "Pebble" and not C.bags:IsShown())
+        C.Close()
+        _G.OpenAllBags, _G.MainMenuBarBackpackButton = wasAll, wasBtn
+    end
     -- The sums below are at full size; they are put back at the next section.
     ns.Summon.SIZE_DEFAULT = "large"
     for _, c in pairs(ns.Summon.all) do ns.Summon.Resize(c) end

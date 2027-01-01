@@ -922,7 +922,8 @@ square, orange bar (`Summon.SHAPE`). The dock columns start just under the statu
 A panel never grows into the HUD at the bottom: it shows as many rows as fit (`Summon.FitRows`,
 the panels above it counted) and "+N more" for the rest. History rows act: left-click a whisper
 to answer it, a login for who's online, a chat line for the chat panel, a quest for the quest list,
-loot or full bags for your bags; right-click clears that one notification (or the whole rolled-up
+loot or full bags for your bags (by a secure click on Blizzard's backpack button, never
+`OpenAllBags`: bags an addon opens refuse to use their items; not in a fight); right-click clears that one notification (or the whole rolled-up
 run). A quest toast opens the quest list.
 
 **Under Blizzard's windows** (round 005 play). Summoned panels share MEDIUM with Blizzard's windows,

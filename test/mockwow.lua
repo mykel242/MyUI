@@ -753,7 +753,7 @@ function M.install()
 
     M.created = {}
     _G.CreateFrame = function(frameType, name, parent, template)
-        local f = M.frame({ name = name, objectType = frameType or "Frame" })
+        local f = M.frame({ name = name, objectType = frameType or "Frame", parent = parent })
         f.__template = template
         M.created[#M.created + 1] = f
         M.lastFrame = f

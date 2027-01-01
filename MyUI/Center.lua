@@ -70,6 +70,85 @@ end
 -- Build
 -- ---------------------------------------------------------------------------
 
+-- ---------------------------------------------------------------------------
+-- Loot leads to your bags -- by Blizzard's own button
+-- ---------------------------------------------------------------------------
+-- 2027-01-01 (Mykel): loot, the bags from its notification, then the item:
+-- "MyUI has been blocked from an action only available to the Blizzard UI".
+-- Bags opened by an addon's call are the addon's from then on, and using an
+-- item in them is refused until a reload. So a secure button passes the
+-- click to Blizzard's backpack button and no code of ours opens anything.
+--
+-- One button, laid over the row pointed at, out of combat: its parent is
+-- UIParent and it is anchored there, because a secure button in the panel
+-- would keep the panel from moving or closing in a fight.
+local bags
+
+--- Does this notification lead to the bags?
+function Center.LeadsToBags(entry)
+    if not entry then return false end
+    return entry.kind == "blue" or (entry.kind == "orange" and tostring(entry.name or ""):lower():find("bag") ~= nil)
+end
+
+local function BagsOpen()
+    for _, name in ipairs({ "ContainerFrameCombinedBags", "ContainerFrame1" }) do
+        local f = _G[name]
+        if f and f.IsShown and f:IsShown() then return true end
+    end
+    return false
+end
+
+function Center.DisarmBags()
+    if not bags or InCombatLockdown() then return end
+    if bags.row then bags.row.__hoverEdge:Hide() end
+    bags.row = nil
+    bags:Hide()
+end
+
+local function BuildBags()
+    bags = CreateFrame("Button", "MyUIBagsClick", UIParent, "SecureActionButtonTemplate")
+    bags:Hide()
+    bags:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    bags:SetAttribute("useOnKeyDown", false)
+    bags:SetAttribute("*clickbutton1", _G.MainMenuBarBackpackButton)
+    -- Blizzard's button would close bags that are open: leave those be.
+    bags:SetScript("PreClick", function(self)
+        if not InCombatLockdown() then self:SetAttribute("*type1", not BagsOpen() and "click" or nil) end
+    end)
+    bags:SetScript("PostClick", function(self, button)
+        local entry = self.row and self.row.entry
+        if button == "RightButton" and entry then Center.ClickRow(entry, button) end
+    end)
+    bags:SetScript("OnEnter", function(self) if self.row then self.row.__hoverEdge:Show() end end)
+    bags:SetScript("OnLeave", Center.DisarmBags)
+    -- This event comes before the lockdown does.
+    bags:RegisterEvent("PLAYER_REGEN_DISABLED")
+    bags:SetScript("OnEvent", Center.DisarmBags)
+    Center.bags = bags
+end
+
+--- Lay the button over a row that leads to the bags.
+function Center.ArmBags(row)
+    if InCombatLockdown() or not _G.MainMenuBarBackpackButton then return false end
+    if not (row:IsShown() and Center.LeadsToBags(row.entry)) then return false end
+    local l, b, w, h = row:GetRect()
+    if type(l) ~= "number" or type(w) ~= "number" then return false end
+    if not bags then BuildBags() end
+    local s = row:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    bags.row = row
+    bags:ClearAllPoints()
+    bags:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l * s, b * s)
+    bags:SetSize(w * s, h * s)
+    bags:SetFrameStrata(row:GetFrameStrata())
+    bags:SetFrameLevel(row:GetFrameLevel() + 10)
+    bags:Show()
+    -- The pointer gone before the button was there: nothing to leave.
+    C_Timer.After(0.1, function()
+        if bags:IsShown() and not bags:IsMouseOver() then Center.DisarmBags() end
+    end)
+    return true
+end
+
 local function BuildRow(parent, index)
     local S = ns.Summon
     local row = CreateFrame("Button", nil, parent)
@@ -95,6 +174,7 @@ local function BuildRow(parent, index)
         if self.entry then Center.ClickRow(self.entry, button) end
     end)
     ns.Frames.HoverEdge(row, 2)
+    row:HookScript("OnEnter", Center.ArmBags)
     row:EnableMouse(false)
     row:Hide()
     return row
@@ -137,6 +217,7 @@ function Center.Build()
              function() Center.expanded = not Center.expanded; Center.Refresh() end)
 
     panel:Hide()
+    panel:HookScript("OnHide", Center.DisarmBags)
 
     -- Escape closes it, through Blizzard's own list rather than by grabbing
     -- the keyboard: taking keyboard focus for a read-only panel is how you
@@ -255,6 +336,8 @@ function Center.Refresh()
     -- Only as tall as what it holds.
     panel:SetHeight(S.Height(shown * U(Center.ROW_H), true, true))
     if Center.summon and Center.summon.open then S.Layout() end
+    -- The rows moved under the pointer: the button goes with its row.
+    if bags and bags.row and not Center.ArmBags(bags.row) then Center.DisarmBags() end
 end
 
 --- Clear one row: the notification, or every one a rolled-up row holds.
@@ -273,8 +356,8 @@ function Center.Remove(row)
 end
 
 --- What a notification leads to: a whisper opens the reply, a login who's
--- online, a chat line the chat panel, a quest the quest list, loot or full
--- bags your bags. Anything else has nowhere to go and says so.
+-- online, a chat line the chat panel, a quest the quest list. Loot and full
+-- bags lead to your bags, but not from here (Center.ArmBags). Anything else has nowhere to go and says so.
 function Center.Act(row)
     local name = tostring(row.name or "")
     if row.kind == "violet" then
@@ -292,11 +375,6 @@ function Center.Act(row)
     elseif row.kind == "amber" and ns.Quests and ns.Quests.Active() then
         ns.Quests.Open()
         return "quests"
-    elseif (row.kind == "blue" or (row.kind == "orange" and name:lower():find("bag"))) then
-        if not InCombatLockdown() and type(_G.OpenAllBags) == "function" then
-            pcall(_G.OpenAllBags)
-            return "bags"
-        end
     end
     return nil
 end
