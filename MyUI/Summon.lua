@@ -1152,9 +1152,10 @@ function Summon.Layout()
         end
     end
     -- On the right the notifications come last: under the features.
-    -- Home comes before the lists, whose heights change: it stays put.
+    -- Home comes last: the top is for what you look at while you play
+    -- (Mykel, 2027-01-01).
     local function Order(c)
-        if c.home then return 0.5 end
+        if c.home then return 99 end
         if c.key == "history" and c.dock == "right" then return 7 end
         return c.order or 0
     end

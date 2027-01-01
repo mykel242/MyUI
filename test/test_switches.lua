@@ -184,8 +184,8 @@ if case == "new" or case == "old" then
     if light then
         ns.Center.Open()
         local _, under = ns.Center.panel:GetPoint(1)
-        check("  under the quest list, which is under home", under == ns.Quests.frame
-              and select(2, ns.Quests.frame:GetPoint(1)) == ns.Features.panel)
+        check("  under the quest list, with home under them all", under == ns.Quests.frame
+              and select(2, ns.Features.panel:GetPoint(1)) == ns.Center.panel)
         ns.Center.Close()
         check("  and drawn, not at rest", ns.Registry.Get("QuestList").target == 1, ns.Registry.Get("QuestList").target)
         for _, p in ipairs({ { "quests", "quests" }, { "social", "social" } }) do

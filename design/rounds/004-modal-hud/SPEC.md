@@ -865,8 +865,8 @@ its name, and the latest with its kind's mark, dim once seen. Pointing at Notifi
 a card beside the bar, each with its mark and, for notifications, its kind in a word and its age. Online:
 friends, guild. Chat: how many are new. MyUI: changes waiting for a reload (amber). A click anywhere opens it again. A folded panel comes back folded; its key opens the whole of it.
 **Home** ("features is really MyUI home and should never be fully offscreen"): the features panel, titled MyUI, folds
-where the others close (×, Escape, its key, an unpinned panel in a fight) and sits above the lists in its column, so it
-stays put. Someone new starts with it open, everyone else with it folded.
+where the others close (×, Escape, its key, an unpinned panel in a fight) and sits at the bottom of its column
+(the top is for what you look at while you play). Someone new starts with it open, everyone else with it folded.
 **Where you are** (`Scenario.lua`, 2027-01-01, Mykel of Blizzard's delve tracker: "we need a version of this"). In a
 delve, a dungeon, a keystone run or any scenario the quest list starts with it, above the quests and never scrolled
 away: its name and tier (or `+10`, or `Stage 2/4`), then each goal with its count and a bar; a keystone run's time left
