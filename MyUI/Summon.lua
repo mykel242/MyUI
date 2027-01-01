@@ -512,6 +512,16 @@ local function EdgeRight(f)
     return right
 end
 
+--- A column's width on screen, in UI units: its widest open panel's, at that
+-- panel's own size.
+function Summon.ColumnWidth(side)
+    local k
+    for _, c in pairs(Summon.all) do
+        if c.open and (c.column or c.dock) == side then k = math.max(k or 0, c.k) end
+    end
+    return U(Summon.WIDTH) * (k or Summon.SIZES[Summon.SIZE_DEFAULT])
+end
+
 --- Where a dock column starts: point, x, y in UI units against UIParent.
 function Summon.Origin(side)
     local d = Summon.DOCK[side]
@@ -520,7 +530,7 @@ function Summon.Origin(side)
     local W = ui and ui.GetWidth and ui:GetWidth() or 0
     local H = ui and ui.GetHeight and ui:GetHeight() or 0
     if type(W) ~= "number" or type(H) ~= "number" or W <= 0 or H <= 0 then return d.point, x, y end
-    local gap, colW = U(Summon.DOCK_GAP), U(Summon.WIDTH)
+    local gap, colW = U(Summon.DOCK_GAP), Summon.ColumnWidth(side)
     if side == "left" then
         for _, name in ipairs(Summon.EDGE_FRAMES.left) do
             local f = _G[name]
@@ -550,47 +560,82 @@ function Summon.Origin(side)
             end
         end
     end
-    -- Its first panel was narrowed to stand beside them: the top after all.
-    if Summon.fitted[side] then y = U(d.y) end
     return d.point, x, y
 end
 
---- 2027-01-01 (Mykel, a new install): "the minimap appears below the gap left
--- by the stock map". Blizzard's buffs and debuffs reach a little way into the
--- column's width (and their frames are far larger than what they show), so the
--- column went under them, leaving the corner empty. The corner is only a bit
--- narrower than a panel: a first panel that can be drawn narrower is, and
--- stays at the top. Not beside a frame that leaves too little, and not when
--- the column has stepped aside.
-Summon.fitted = {}      -- side -> how far down the frames beside it reach
+-- ---------------------------------------------------------------------------
+-- Blizzard's buffs make room for the map
+-- ---------------------------------------------------------------------------
+-- 2027-01-01 (Mykel): with Blizzard's minimap gone its corner is a little
+-- narrower than MyUI's column, and the buffs reach into it. The column went
+-- under them, then the map shrank to fit; "enabling the map could nudge those
+-- to the left instead". So while the corner is MyUI's they stand that much
+-- further left.
+--
+-- AdjustPointsOffset moves a frame without running Edit Mode's SetPoint or
+-- writing anything of Blizzard's: the saved layout never hears of it. Undone
+-- while Edit Mode is open, so what the player sees and saves there is their
+-- own. Not in combat.
+Summon.NUDGED = { "BuffFrame", "DebuffFrame" }
+Summon.nudges = {}      -- frame -> { dx = moved by, x = the offset that left }
 
-function Summon.FitFirst(side, c)
-    Summon.fitted[side] = nil
-    if not (c and c.fit) then return end
-    local d = Summon.DOCK[side]
-    local _, x, y = Summon.Origin(side)
-    local width = Summon.WIDTH
-    if y < U(d.y) and x == U(d.x) then
-        local W = _G.UIParent:GetWidth()
-        local H = _G.UIParent:GetHeight()
-        local gap, free = U(Summon.DOCK_GAP), U(Summon.WIDTH) * c.k
-        for _, f in ipairs(Summon.GivenBack()) do
-            local l, r, t = Rect(f)
-            if l and t > H / 2 then
-                if side == "right" and l < W + x and r > W + x - U(Summon.WIDTH) then
-                    free = math.min(free, W + x - r - gap)
-                elseif side == "left" and r > x and l < x + U(Summon.WIDTH) then
-                    free = math.min(free, l - gap - x)
-                end
-            end
-        end
-        local fits = free / c.k / U(1)
-        if fits >= (c.minWidth or Summon.WIDTH) then
-            width = fits
-            Summon.fitted[side] = y
+local function FrameOffset(f)
+    local _, rel, _, x = f:GetPoint(1)
+    return type(x) == "number" and x or nil, rel
+end
+
+--- How far a frame stands moved now: 0 once Blizzard has placed it afresh.
+local function NudgedBy(f)
+    local n = Summon.nudges[f]
+    local x = FrameOffset(f)
+    if n and x and math.abs(x - n.x) < 0.05 then return n.dx end
+    return 0
+end
+
+--- Is the top right corner MyUI's?
+function Summon.HasCorner()
+    local S = ns.Switches
+    return not Summon.editing and S ~= nil and S.On("minimap") and not S.On("buffs")
+           and not (ns.Places and ns.Places.Of("map") == "left")
+end
+
+--- Put the buffs where they belong: beside the column, or back.
+function Summon.Nudge()
+    if InCombatLockdown() then Summon.nudgeLater = true return false end
+    Summon.nudgeLater = nil
+    local ui = _G.UIParent
+    local W, H = ui:GetWidth() or 0, ui:GetHeight() or 0
+    local edge = W + U(Summon.DOCK.right.x) - Summon.ColumnWidth("right") - U(Summon.DOCK_GAP)
+    local frames, own, need = {}, {}, 0
+    for _, name in ipairs(Summon.NUDGED) do
+        local f = _G[name]
+        if f and f.AdjustPointsOffset and f.GetPoint and f.GetRect and FrameOffset(f) then
+            frames[#frames + 1] = f
+            own[f] = true
         end
     end
-    c.fit(width)
+    local want = Summon.HasCorner() and W > 0
+    for _, f in ipairs(frames) do
+        local l, r, t = Rect(f)
+        if want and l and f:IsShown() and t > H / 2 then
+            local s = f:GetEffectiveScale() / ui:GetEffectiveScale()
+            need = math.max(need, r - NudgedBy(f) * s - edge)
+        end
+    end
+    local moved = false
+    for _, f in ipairs(frames) do
+        local _, rel = FrameOffset(f)
+        -- One hung on the other goes along with it.
+        local s = f:GetEffectiveScale() / ui:GetEffectiveScale()
+        local dx = own[rel] and 0 or -need / s
+        local by = dx - NudgedBy(f)
+        if math.abs(by) > 0.05 then
+            f:AdjustPointsOffset(by, 0)
+            moved = true
+        end
+        Summon.nudges[f] = dx ~= 0 and { dx = dx, x = FrameOffset(f) } or nil
+    end
+    return moved
 end
 
 -- ---------------------------------------------------------------------------
@@ -625,7 +670,7 @@ function Summon.Floor(side)
     local H = ui and ui.GetHeight and ui:GetHeight() or 0
     if type(W) ~= "number" or type(H) ~= "number" or W <= 0 or H <= 0 then return floor end
     local _, x = Summon.Origin(side)
-    local colW = U(Summon.WIDTH)
+    local colW = Summon.ColumnWidth(side)
     local cl, cr
     if side == "left" then cl, cr = x, x + colW else cr = W + x; cl = cr - colW end
     for _, f in ipairs(Summon.GivenBack()) do
@@ -746,10 +791,8 @@ function Summon.Layout()
         end
     end
     local function byOrder(a, b) return (a.order or 0) < (b.order or 0) end
-    for side, col in pairs(columns) do
-        table.sort(col, byOrder)
-        Summon.FitFirst(side, col[1])
-    end
+    for _, col in pairs(columns) do table.sort(col, byOrder) end
+    Summon.Nudge()
     -- A panel whose least does not fit moves to the other column, last
     -- first, while the other has room for it.
     for _, side in ipairs({ "left", "right" }) do
@@ -784,12 +827,7 @@ function Summon.Layout()
             c.frame:ClearAllPoints()
             if prev then
                 local edge = side == "left" and "LEFT" or "RIGHT"
-                local down = U(Summon.DOCK_GAP)
-                -- Full width again, so clear of what the first stood beside.
-                if prev == col[1] and Summon.fitted[side] then
-                    down = math.max(down, oy - (prev.frame:GetHeight() or 0) * prev.k - Summon.fitted[side])
-                end
-                c.frame:SetPoint("TOP" .. edge, prev.frame, "BOTTOM" .. edge, 0, -down / c.k)
+                c.frame:SetPoint("TOP" .. edge, prev.frame, "BOTTOM" .. edge, 0, -U(Summon.DOCK_GAP) / c.k)
             else
                 -- A frame's offsets are in its own scale.
                 c.frame:SetPoint(point, UIParent, point, ox / c.k, oy / c.k)
@@ -820,8 +858,6 @@ function Summon.Attach(spec)
                 -- How it shares its column (Summon.Share); none: a fixed size.
                 rowH = spec.rowH, want = spec.want, prefer = spec.prefer, min = spec.min,
                 chrome = spec.chrome, expanded = spec.expanded, resized = spec.resized,
-                -- It can be drawn narrower (Summon.FitFirst).
-                fit = spec.fit, minWidth = spec.minWidth,
                 -- Its alpha is the reveal engine's, under this name.
                 entry = spec.entry }
     -- Panels that asked to close on Escape (they put themselves in
@@ -990,6 +1026,15 @@ function Summon.OnLogin()
     -- Blizzard's party frames, given back, appear with a group: the columns
     -- move off them once they have (Summon.Origin).
     driver:RegisterEvent("GROUP_ROSTER_UPDATE")
+    driver:RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
+    local reg = _G.EventRegistry
+    if type(reg) == "table" and reg.RegisterCallback then
+        reg:RegisterCallback("EditMode.Enter", function() Summon.editing = true; Summon.Nudge() end, Summon)
+        reg:RegisterCallback("EditMode.Exit", function()
+            Summon.editing = nil
+            C_Timer.After(0, Summon.Layout)
+        end, Summon)
+    end
     -- The raid manager opening or closing moves the left column with it.
     for _, fn in ipairs({ "CompactRaidFrameManager_Expand", "CompactRaidFrameManager_Collapse" }) do
         if type(_G[fn]) == "function" then
@@ -1004,6 +1049,9 @@ function Summon.OnLogin()
             end
             return
         end
+        -- Blizzard has placed its frames afresh.
+        if event == "EDIT_MODE_LAYOUTS_UPDATED" then C_Timer.After(0, Summon.Layout) return end
+        if event == "PLAYER_REGEN_ENABLED" and Summon.nudgeLater then Summon.Layout() end
         if event == "PLAYER_REGEN_ENABLED" then Summon.AfterCombat() else Summon.OnCombat() end
     end)
     Summon.driver = driver

@@ -195,5 +195,7 @@ function Switches.Set(key, on)
     if key == "quests" and ns.Quests then
         if on then ns.Quests.Enable(true) else ns.Quests.Disable() end
     end
+    -- Blizzard's buffs beside the map, or back where they were.
+    if (key == "minimap" or key == "buffs") and ns.Summon then ns.Summon.Layout() end
     return s, false
 end

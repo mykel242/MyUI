@@ -834,8 +834,8 @@ goes with the unit frames. **Someone new** (a database MyUI made itself, `start 
 with three parts: notifications (and their history), quests, who's online. The rest stays
 Blizzard's until asked for; everyone else keeps what they had. Their features panel and
 quest list are up and pinned, on the right under the minimap. A switch turned on gives something at once: the
-minimap's, the quest tracker's and who's online's bring their panel up, pinned. Beside Blizzard's buffs it
-narrows to fit the corner rather than go under them. One that only puts a piece of Blizzard's away (buffs, menu
+minimap's, the quest tracker's and who's online's bring their panel up, pinned. Blizzard's buffs
+step left to make room for the map in the corner (`Summon.Nudge`; never saved in Edit Mode). One that only puts a piece of Blizzard's away (buffs, menu
 and bags, damage meter) reads "hidden" and "shown". MyUI's Edit Mode layout hides Blizzard's bars
 only while MyUI draws its own, and is left when neither bars nor cooldowns are MyUI's.
 
