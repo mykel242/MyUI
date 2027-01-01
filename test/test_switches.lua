@@ -178,7 +178,18 @@ if case == "new" or case == "old" then
     check(light and "the features panel is up and pinned, on the right" or "the features panel is not forced open",
           ns.Features.IsOpen() == light and Sm.all.features:IsPinned() == light
           and Sm.all.features.dock == (light and "right" or "left"))
+    check(light and "the quest list is up and pinned where the tracker was" or "the quest list is not forced open",
+          (ns.Quests.open == true) == light and Sm.all.quests:IsPinned() == light)
     if light then
+        check("  and drawn, not at rest", ns.Registry.Get("QuestList").target == 1, ns.Registry.Get("QuestList").target)
+        for _, p in ipairs({ { "quests", "quests" }, { "social", "social" } }) do
+            ns.Features.Flip(p[1], false)
+            Sm.all[p[2]]:SetPinned(false)
+            local gone = not Sm.all[p[2]].open
+            ns.Features.Flip(p[1], true)
+            check(p[1] .. " off closes its panel, on brings it up pinned", gone and Sm.all[p[2]].open
+                  and Sm.all[p[2]]:IsPinned())
+        end
         -- Mykel, 2027-01-01: on "just hid the default map".
         local M, mm = ns.Map, _G.Minimap
         local home = mm:GetParent()

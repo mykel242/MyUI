@@ -346,7 +346,7 @@ end
 
 --- Its own switch, applied at once: on builds and listens, off listens to
 -- nothing.
-function Social.Enable()
+function Social.Enable(show)
     local d = Social.driver
     if not d then
         d = CreateFrame("Frame", "MyUISocialDriver", UIParent)
@@ -358,6 +358,7 @@ function Social.Enable()
     end
     for event in pairs(Social.EVENTS) do pcall(d.RegisterEvent, d, event) end
     Social.Build()
+    if show then Social.summon:Present() end
 end
 
 function Social.Disable()

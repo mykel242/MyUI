@@ -440,10 +440,7 @@ end
 function Map.Enable(show)
     Map.enabled = true
     Map.Build()
-    if show then
-        Map.summon:SetPinned(true)
-        Map.summon:Open()
-    end
+    if show then Map.summon:Present() end
     if Map.driver then
         for _, e in ipairs(Map.AREA_EVENTS) do Map.driver:RegisterEvent(e) end
         return

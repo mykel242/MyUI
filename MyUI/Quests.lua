@@ -766,7 +766,8 @@ Quests.EVENTS = {
     PLAYER_ENTERING_WORLD = function() Soon() end,
 }
 
-function Quests.Enable()
+--- show: switched on just now, so the list comes up (Summon: Present).
+function Quests.Enable(show)
     if Quests.enabled then return end
     Quests.enabled = true
     Build()
@@ -783,6 +784,7 @@ function Quests.Enable()
     Quests.primed = false
     Quests.snapshot = {}
     Quests.Scan()
+    if show then Quests.summon:Present() end
 end
 
 function Quests.Disable()

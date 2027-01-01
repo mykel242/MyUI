@@ -36,7 +36,8 @@ local function FreshDB()
         extras = true,
         -- The features panel stays up until they unpin it: the one thing on
         -- screen that says what MyUI is (Mykel, 2027-01-01).
-        pinned = { features = true },
+        -- The quest list too: it stands where Blizzard's tracker was.
+        pinned = { features = true, quests = true },
         -- Per-frame alpha overrides land here in Phase 5.
         alpha  = {},
         -- Every command's output, persisted so it can be read off disk after a

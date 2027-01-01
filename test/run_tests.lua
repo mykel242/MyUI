@@ -41,6 +41,15 @@ loader:Fire("PLAYER_LOGIN")
 -- rather than calling internals, because that is how it is actually used.
 local run = _G.SlashCmdList["MYUI"]
 
+-- A feature switched on brings its panel up, pinned (test_switches.lua tests
+-- that). Sections that flip switches for other reasons put them away again.
+local function PutAway()
+    for _, key in ipairs({ "quests", "social", "map" }) do
+        local c = ns.Summon.all[key]
+        if c then c:SetPinned(false); c:Close("asked") end
+    end
+end
+
 -- Guard errors by default; tests that expect a refusal use warn mode and read
 -- the log, so a refusal is observed rather than merely not crashing.
 local function inWarnMode(fn)
@@ -4554,6 +4563,7 @@ do
         return not Clear.IsAdopted("Tracker")
     end)())
     S.Set("quests", true)
+    PutAway()
     check("  and on again: MyUI's quest toasts back, the tracker adopted while clearing is on",
           Q.Active() and Clear.IsAdopted("Tracker") == Clear.Enabled())
     check("a protected switch waits for /reload", select(2, S.Set("bars", false)) == true
@@ -4574,6 +4584,7 @@ do
     run("override quests off")
     check("/myui override quests off flips it", S.On("quests") == false)
     run("override quests on")
+    PutAway()
 
     -- Toasts from the log.
     mock.quests = {
@@ -5590,6 +5601,7 @@ do
         S.Set("social", false)
         check("  off, its key opens nothing", ns.Social.Toggle() == false and not ns.Social.open)
         S.Set("social", true)
+        PutAway()
         ns.db.switches = was
     end
     local saved = {}
@@ -5628,6 +5640,7 @@ do
         return true
     end)())
     F.panel.__footer.actions[1]:Click()
+    PutAway()
     check("all on: every switch back on, nothing waits", (function()
         for _, sw in ipairs(S.LIST) do if not S.On(sw.key) then return false end end
         return F.WaitingCount() == 0
@@ -5739,6 +5752,7 @@ do
         S.Set("group", true)
         _G.CompactPartyFrame = wasP
         S.Set("minimap", true); S.Set("quests", true)
+        PutAway()
         local _, x3, y3 = ns.Summon.Origin("right")
         check("  given to MyUI again, the column goes home", near(x3, x0) and near(y3, y0))
         -- Mykel: "the panel that shows up for tanks to add markers ...

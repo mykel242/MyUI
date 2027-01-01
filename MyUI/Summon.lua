@@ -872,6 +872,14 @@ function Summon.Attach(spec)
         return self:IsPinned()
     end
 
+    --- Its feature was just switched on: up, and there to stay. 2027-01-01
+    -- (Mykel): "it is on but not showing" -- a list that only comes on a key
+    -- nobody has set is not on.
+    function c:Present()
+        self:SetPinned(true)
+        return self:Open()
+    end
+
     if c.header then
         c.header.pin:SetScript("OnClick", function() c:SetPinned(not c:IsPinned()) end)
         c.header.size:Show()

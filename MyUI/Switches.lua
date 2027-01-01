@@ -190,10 +190,10 @@ function Switches.Set(key, on)
     end
     if key == "minimap" and on and ns.Map then ns.Map.Enable(true) end
     if key == "social" and ns.Social then
-        if on then ns.Social.Enable() else ns.Social.Disable() end
+        if on then ns.Social.Enable(true) else ns.Social.Disable() end
     end
     if key == "quests" and ns.Quests then
-        if on then ns.Quests.Enable() else ns.Quests.Disable() end
+        if on then ns.Quests.Enable(true) else ns.Quests.Disable() end
     end
     return s, false
 end
