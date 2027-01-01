@@ -241,6 +241,12 @@ local function Remove(item)
     return false
 end
 
+--- Into the history without a card: worth finding later, not worth a look now.
+function Toast.Note(kind, name, count, sub)
+    if ns.Log and ns.Log.Add then ns.Log.Add(kind, name, count, sub) end
+    if ns.Center and ns.Center.IsOpen and ns.Center.IsOpen() then ns.Center.Refresh() end
+end
+
 --- Notify: log it, then speak it. look: { icon, label }, either absent.
 -- Returns the item, or nil plus a reason.
 function Toast.Add(kind, name, count, sub, look)

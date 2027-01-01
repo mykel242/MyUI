@@ -219,18 +219,52 @@ function Sources.IsSelfLoot(text, guid)
     return false
 end
 
---- Is this item good enough to speak about? SPEC 6 defaults to uncommon.
-function Sources.LootPasses(id)
-    if not id then
-        -- Unknown quality. Post it: a missed drop is worse than a dull row,
-        -- and this only happens when the item API is unavailable.
-        return true
+-- The words for the threshold (/myui loot), and Enum.ItemQuality.
+Sources.LOOT_WORDS = { white = 1, common = 1, green = 2, uncommon = 2, blue = 3, rare = 3 }
+Sources.LOOT_NAMES = { "white", "green", "blue" }
+Sources.TRADEGOODS = 7      -- Enum.ItemClass.Tradegoods
+
+--- Something crafts are made of? Its class says so at once; the reagent flag
+-- (GetItemInfo's 17th return) catches the ones filed elsewhere, once cached.
+function Sources.IsMaterial(id)
+    local I = _G.C_Item
+    if type(I) ~= "table" then return false end
+    if type(I.GetItemInfoInstant) == "function" then
+        local ok, class = pcall(function() return (select(6, I.GetItemInfoInstant(id))) end)
+        if ok and class == Sources.TRADEGOODS then return true end
     end
-    local quality = API("C_Item.GetItemQualityByID", id)
-    if type(quality) ~= "number" then
-        return true
+    if type(I.GetItemInfo) == "function" then
+        local ok, reagent = pcall(function() return (select(17, I.GetItemInfo(id))) end)
+        if ok and reagent == true then return true end
     end
-    return quality >= Sources.Setting("lootQuality")
+    return false
+end
+
+--- What to do with a looted item: "speak", "log" (the history only), or nil.
+-- 2027-01-01 (Mykel, gathering: toasts for two green herbs and none for a
+-- white serum looted with them, nor a line in the history). White and up is
+-- always written down. What speaks is the threshold's, SPEC 6's uncommon by
+-- default -- and there, white crafting materials too: they are what gathering
+-- is for. Grey is junk everywhere.
+function Sources.LootVerdict(id)
+    -- Unknown quality. Post it: a missed drop is worse than a dull row, and
+    -- this only happens when the item API is unavailable.
+    local quality = id and API("C_Item.GetItemQualityByID", id)
+    if type(quality) ~= "number" then return "speak" end
+    local least = Sources.Setting("lootQuality")
+    if quality >= least then return "speak" end
+    if quality < 1 then return nil end
+    if least == 2 and Sources.IsMaterial(id) then return "speak" end
+    return "log"
+end
+
+--- Set the threshold by word. Returns the word, or nil.
+function Sources.SetLoot(word)
+    local q = Sources.LOOT_WORDS[word]
+    if not q or not ns.db then return nil end
+    ns.db.sources = ns.db.sources or {}
+    ns.db.sources.lootQuality = q
+    return Sources.LOOT_NAMES[q]
 end
 
 --- How an item's toast looks: its own icon.
@@ -246,10 +280,12 @@ local function OnLoot(text, guid)
     if not name then
         return
     end
-    if not Sources.LootPasses(id) then
-        return
+    local verdict = Sources.LootVerdict(id)
+    if verdict == "speak" then
+        ns.Toast.Add("blue", name, count, nil, Sources.ItemLook(id))
+    elseif verdict == "log" then
+        ns.Toast.Note("blue", name, count)
     end
-    ns.Toast.Add("blue", name, count, nil, Sources.ItemLook(id))
 end
 
 local function OnRollWon(link, quantity)

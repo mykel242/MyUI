@@ -261,6 +261,8 @@ record you can summon.
   flood past that ends in one "N more" card. The pointer on a card holds it; in combat cards take
   no mouse. An open history no longer silences them, and they no longer move beside the left column.
   This replaces the placement, cap and dwell below.
+- **Loot** (2027-01-01): white and better is always in the history; a card for green and better and
+  for white crafting materials. `/myui loot white | green | blue` moves that. Grey is in neither.
 - A toast speaks once and leaves after **4s** or on dismissal. Slide + fade in, 180ms.
 - **Toasts appear at `ToastAnchor`, wherever the player puts it** in edit mode (D1). Not a
   fixed column. A toast never covers `SelfStack` or `TargetStrip`. Until the layout layer

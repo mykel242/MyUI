@@ -1370,6 +1370,45 @@ check("  and the threshold comes from saved variables", (function()
     return n == 1
 end)())
 
+do
+    local function Loot(id, quality, class, reagent)
+        mock.itemQuality[id] = quality
+        _G.C_Item.GetItemInfoInstant = function() return id, "", "", "", 1, class, 0 end
+        _G.C_Item.GetItemInfo = function()
+            return "n", "l", quality, 1, 1, "", "", 1, "", 1, 1, class, 0, 1, 1, nil, reagent
+        end
+        Feed.Clear()
+        ns.Log.Clear()
+        sourceDriver:Fire("CHAT_MSG_LOOT", ("You receive loot: |Hitem:%d::::::::70:::::|h[Serum]|h|r."):format(id),
+                          nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, mock.playerGUID)
+        return #Feed.items, ns.Log.Count("blue")
+    end
+    local function Is(toasts, logged, ...)
+        local t, l = Loot(...)
+        return t == toasts and l == logged, ("%d toasts, %d logged"):format(t, l)
+    end
+    check("white loot that is no material: the history, no toast", Is(0, 1, 2001, 1, 0, false))
+    check("  a white crafting material speaks", Is(1, 1, 2002, 1, 7, false))
+    check("  so does one only the reagent flag knows", Is(1, 1, 2003, 1, 0, true))
+    check("  grey is in neither", Is(0, 0, 2004, 0, 7, true))
+    run("loot blue")
+    check("/myui loot blue: green and materials go to the history only", (function()
+        local a, al = Loot(2005, 2, 0, false)
+        local b, bl = Loot(2006, 1, 7, true)
+        local c = Loot(2007, 3, 0, false)
+        return a == 0 and al == 1 and b == 0 and bl == 1 and c == 1
+    end)())
+    run("loot white")
+    check("  white: everything but grey speaks", (function()
+        return Loot(2008, 1, 0, false) == 1 and Loot(2009, 0, 0, false) == 0
+    end)())
+    run("loot purple")
+    check("  a wrong word changes nothing", ns.Sources.Setting("lootQuality") == 1)
+    run("loot green")
+    check("  and green is the default again", ns.Sources.Setting("lootQuality") == 2)
+    _G.C_Item.GetItemInfoInstant, _G.C_Item.GetItemInfo = nil, nil
+end
+
 -- --- amber: quests ---------------------------------------------------------
 
 -- These are the toast sources' own quest rows, which speak only while MyUI's

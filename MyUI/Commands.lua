@@ -236,6 +236,7 @@ local COMMANDS = {
     { "panels",       "the summoned panels: open, pinned, column, rows, where" },
     { "notify",       "send a toast: <hue> [name] [count] | demo | clear | dismiss" },
     { "sources",      "what feeds the toasts: thresholds, readings, latches" },
+    { "loot",         "which loot gets a toast: white | green (and white materials; default) | blue -- white and up is always in the history" },
     { "log",          "the notification record: <hue> to filter | clear" },
     { "chat",         "the chat panel: toggles | probe | on | off (our edit box) | hide | show" },
     { "social",       "who's online: guild and friends; click a name to whisper" },
@@ -941,6 +942,17 @@ local HANDLERS = {
         ns.Raw("  |cffadb1b8/myui chat off|r puts the game back exactly as it was")
     end,
 
+    loot         = function(arg)
+        local S = ns.Sources
+        local word = (arg or ""):lower():match("%S+")
+        if word and not S.SetLoot(word) then
+            ns.Print(("loot: white, green or blue -- not %q"):format(word))
+            return
+        end
+        local q = S.Setting("lootQuality")
+        ns.Print(("loot toasts: %s and better%s; the history keeps white and better"):format(
+            S.LOOT_NAMES[q] or ("quality " .. tostring(q)), q == 2 and ", and white crafting materials" or ""))
+    end,
     sources      = function()
         local Sources = ns.Sources
         if not Sources then
