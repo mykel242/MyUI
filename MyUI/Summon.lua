@@ -61,7 +61,7 @@ Summon.BOTTOM_OTHER = 100
 Summon.SURFACE = { 10 / 255, 10 / 255, 12 / 255, 0.86 }
 
 -- The header's buttons and their gaps, from the right edge.
-Summon.HEADER_RIGHT = 112
+Summon.HEADER_RIGHT = 132
 
 local function DB()
     if not ns.db then return {} end
@@ -152,14 +152,31 @@ local function PinButton(parent)
     return b
 end
 
---- One letter, S M L: a click is the next size (Summon.SIZES).
+--- Small, medium, large: a square of each on one baseline, the panel's own
+-- lit (Mykel, 2027-01-01, of the letter: "we need a better way to show L, M,
+-- S"). Each is its own button.
+Summon.SIZE_SQUARES = { 4, 6, 8 }
+Summon.SIZE_PICK_W  = 12
+
 local function SizeButton(parent)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetSize(U(16), U(16))
-    b.text = ns.Frames.Text(b, 10, "textDim", "CENTER")
-    b.text:SetAllPoints()
-    b:SetScript("OnEnter", function(self) self.text:SetTextColor(Palette.Get("textPrimary")) end)
-    b:SetScript("OnLeave", function(self) self.text:SetTextColor(Palette.Get("textDim")) end)
+    local b = CreateFrame("Frame", nil, parent)
+    b:SetSize(U(Summon.SIZE_PICK_W * #Summon.SIZE_SQUARES), U(16))
+    b.picks = {}
+    for i, side in ipairs(Summon.SIZE_SQUARES) do
+        local p = CreateFrame("Button", nil, b)
+        p:SetSize(U(Summon.SIZE_PICK_W), U(16))
+        p:SetPoint("LEFT", b, "LEFT", U(Summon.SIZE_PICK_W * (i - 1)), 0)
+        p.square = p:CreateTexture(nil, "OVERLAY")
+        p.square:SetSize(U(side), U(side))
+        p.square:SetPoint("BOTTOM", p, "BOTTOM", 0, U(4))
+        function p.Paint(over)
+            p.square:SetColorTexture(Palette.Get((p.on or over) and "textPrimary" or "fillDim"))
+        end
+        p:SetScript("OnEnter", function() p.Paint(true) end)
+        p:SetScript("OnLeave", function() p.Paint(false) end)
+        p.Paint(false)
+        b.picks[i] = p
+    end
     b:Hide()      -- until Attach gives it something to do
     return b
 end
@@ -385,18 +402,54 @@ function Summon.Scroll(c, total, cap, token, flip)
     if not c then return 0 end
     local s = c.scroll
     if not s then
-        s = { off = 0, token = token, c = c }
+        s = { off = 0, token = token, c = c, flip = flip }
         c.scroll, c.frame.__scroll = s, s
         c.frame:SetScript("OnMouseWheel", function(_, delta)
             Summon.ScrollBy(c, (flip and delta or -delta) * math.max(1, math.floor(s.cap / 3)))
         end)
+        -- The panel takes its height after its rows are counted.
+        c.frame:HookScript("OnSizeChanged", function() Summon.PaintScroll(c) end)
     end
     if s.token ~= token then s.off, s.token = 0, token end
     s.cap, s.total = cap, total
     s.off = math.max(0, math.min(s.off, total - cap))
     -- Only while there is something to scroll: the camera has the wheel.
     c.frame:EnableMouseWheel(c.open and not c.folded and total > cap or false)
+    Summon.PaintScroll(c)
     return s.off
+end
+
+--- Where you are in a list longer than its panel: one pixel wide down the
+-- panel's left edge, the part on screen lit (Mykel, 2027-01-01: "like a
+-- scrollbar but not interactive"). Nothing when everything fits.
+function Summon.PaintScroll(c)
+    local s, f = c.scroll, c.frame
+    local line = s and s.line
+    if not (s and s.cap and c.open and not c.folded and s.total > s.cap) then
+        if line then line.track:Hide() line.thumb:Hide() end
+        return false
+    end
+    if not line then
+        line = { track = f:CreateTexture(nil, "ARTWORK"), thumb = f:CreateTexture(nil, "OVERLAY") }
+        line.track:SetColorTexture(Palette.Get("trough"))
+        line.thumb:SetColorTexture(Palette.Get("textPrimary"))
+        s.line = line
+    end
+    local top = Summon.Top(f.__chips ~= nil)
+    local room = f:GetHeight() - top - (f.__footer and U(Summon.FOOTER_H + 4) or 0) - U(4)
+    if room <= 0 then return false end
+    -- Chat's newest is at the bottom: no scroll there is the end of it.
+    local above = s.flip and s.total - s.cap - s.off or s.off
+    local long = math.max(U(8), room * s.cap / s.total)
+    local at = (room - long) * above / (s.total - s.cap)
+    for t, p in pairs({ [line.track] = { 0, room }, [line.thumb] = { at, long } }) do
+        t:SetWidth(Scale.Hairline() / c.k)
+        t:SetHeight(p[2])
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -top - p[1])
+        t:Show()
+    end
+    return true
 end
 
 --- Put away: back to the top, and the wheel is the camera's again. (The
@@ -405,6 +458,7 @@ function Summon.ScrollOff(c)
     if not c.scroll then return end
     c.scroll.off = 0
     c.frame:EnableMouseWheel(false)
+    if c.scroll.line then c.scroll.line.track:Hide() c.scroll.line.thumb:Hide() end
 end
 
 function Summon.ScrollBy(c, n)
@@ -463,7 +517,8 @@ end
 -- panel open or closed.
 function Summon.Mouse(frame, on)
     local h = frame.__header
-    if h then h.pin:EnableMouse(on); h.close:EnableMouse(on); h.size:EnableMouse(on)
+    if h then h.pin:EnableMouse(on); h.close:EnableMouse(on)
+        for _, p in ipairs(h.size.picks) do p:EnableMouse(on) end
         h.fold:EnableMouse(on); h.strip:EnableMouse(on) end
     for _, c in ipairs(frame.__chips or {}) do c:EnableMouse(on) end
     local f = frame.__footer
@@ -509,7 +564,11 @@ function Summon.Resize(c)
         c.bar:SetScale(k)   -- lint:allow R3 a constant from Summon.SIZES, never a unit value
         for _, line in ipairs(c.bar.__lines or {}) do line:SetHeight(Scale.Hairline() / k) end
     end
-    if c.header and c.header.size then c.header.size.text:SetText(size:sub(1, 1):upper()) end
+    for i, p in ipairs(c.header and c.header.size and c.header.size.picks or {}) do
+        p.on = Summon.SIZE_ORDER[i] == size
+        p.Paint(false)
+    end
+    Summon.PaintScroll(c)
 end
 
 --- Set one panel's size (a word), or nil for the next one round. Returns the
@@ -1266,7 +1325,9 @@ function Summon.Attach(spec)
         c.header.fold:SetScript("OnClick", function() c:Fold() end)
         c.header.strip:SetScript("OnClick", function() c:Fold() end)
         c.header.size:Show()
-        c.header.size:SetScript("OnClick", function() Summon.SetSize(c.key) end)
+        for i, p in ipairs(c.header.size.picks) do
+            p:SetScript("OnClick", function() Summon.SetSize(c.key, Summon.SIZE_ORDER[i]) end)
+        end
         c.header.close:SetScript("OnClick", function()
             c:SetPinned(false)
             c:Close("button")

@@ -8,7 +8,7 @@
 -- summoned panel (Summon.lua: pin, close, gone by itself when you are done)
 -- at the zoom you left it, then handed back to its corner when it closes. Nothing is
 -- drawn by MyUI but the panel: the zone and where you are in the header, the
--- world map one click away in the footer. The mouse wheel zooms, a click
+-- world map on its own key. The mouse wheel zooms, a click
 -- pings, as on the minimap.
 --
 -- Minimap is not a protected frame; moving it is ordinary addon work. Your
@@ -255,7 +255,7 @@ function Map.Build()
     local S = ns.Summon
     panel = CreateFrame("Frame", "MyUIMap", UIParent)
     ns.Summon.Depth(panel)
-    panel:SetSize(U(Map.WIDTH), S.Top(false) + Size() + U(4) + U(S.FOOTER_H) + U(4))
+    panel:SetSize(U(Map.WIDTH), S.Top(false) + Size() + U(S.PAD))
     local d = S.DOCK.right
     panel:SetPoint(d.point, UIParent, d.point, U(d.x), U(d.y))
     local header = S.Chrome(panel, "Map")
@@ -264,7 +264,6 @@ function Map.Build()
     panel.area = CreateFrame("Frame", nil, panel)
     panel.area:SetSize(Size(), Size())
     panel.area:SetPoint("TOP", panel, "TOP", 0, -S.Top(false))
-    S.Footer(panel, "World Map", function() Map.WorldMap() end, nil)
     panel:Hide()
     Map.panel = panel
     Map.summon = S.Attach({
@@ -402,16 +401,6 @@ function Map.Hide()
     Map.home = nil
     ns.Summon.Mouse(panel, false)
     panel:Hide()
-end
-
---- Blizzard's world map, out of combat.
-function Map.WorldMap()
-    if InCombatLockdown() then return "combat" end
-    if type(_G.ToggleWorldMap) == "function" then
-        pcall(_G.ToggleWorldMap)
-        return "world"
-    end
-    return nil
 end
 
 function Map.Toggle()

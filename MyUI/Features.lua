@@ -137,7 +137,7 @@ end
 function Features.Hint()
     local n = Features.WaitingCount()
     if n > 0 then
-        return ("%d change%s wait%s for a reload"):format(n, n == 1 and "" or "s", n == 1 and "s" or "")
+        return ("%d change%s wait%s. Type /reload to apply."):format(n, n == 1 and "" or "s", n == 1 and "s" or "")
     end
     return "On: MyUI's. Off or Shown: Blizzard's."
 end
@@ -146,7 +146,7 @@ end
 function Features.Summary()
     local n = Features.WaitingCount()
     if n > 0 then return ("%d to reload"):format(n), "notifAmber" end
-    return "Turn things on and off", "textDim"
+    return "Turn Things On and Off", "textDim"
 end
 
 function Features.Build()
@@ -174,11 +174,6 @@ function Features.Build()
     panel.note:SetHeight(U(S.ROW_H))
     panel.note:SetWordWrap(false)
 
-    S.Footer(panel, {
-        -- A click is a hardware event: ReloadUI is allowed from it.
-        { "Reload", function() if _G.ReloadUI then _G.ReloadUI() end end },
-    })
-
     panel:Hide()
     local special = _G.UISpecialFrames
     if type(special) == "table" then special[#special + 1] = "MyUIFeatures" end
@@ -189,7 +184,7 @@ function Features.Build()
         refresh = function() Features.Refresh() end,
         -- Every switch and the note, always.
         rowH = function() return U(S.ROW_H) end,
-        chrome = function() return S.Height(0, false, true) end,
+        chrome = function() return S.Height(0, false, false) end,
         want = function() return #ns.Switches.LIST + 1 end,
         min = function() return #ns.Switches.LIST + 1 end,
         show = function()
@@ -227,10 +222,8 @@ function Features.Refresh()
     if waiting > 0 then title = title .. (" \194\183 %d to reload"):format(waiting) end
     panel.__header.title:SetText(title)
     panel.note:SetText(Features.Hint())
-    local reload = panel.__footer.actions[1]
-    reload.text:SetTextColor(Palette.Get(waiting > 0 and "notifAmber" or "textDim"))
     S.Mouse(panel, open)
-    panel:SetHeight(S.Height((#panel.rows + 1) * U(S.ROW_H), false, true))
+    panel:SetHeight(S.Height((#panel.rows + 1) * U(S.ROW_H), false, false))
     if open then S.Layout() end
 end
 

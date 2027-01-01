@@ -785,12 +785,12 @@ its name and `On` / `Off`; a click flips it. On with its panel closed says `Clos
 Notifications is a row like the others (2027-01-01, Mykel: "why is that panel handled differently"): it applies at
 once, Blizzard's popups coming back while it is off, and with its list closed the cards still appear. Pointing at a row says what MyUI does there (or
 "Blizzard's own"). A switch that applies on `/reload` says `Reload` in amber until then, the title
-counts them, and the footer has `Reload` (a click is a hardware event).
+counts them, and the line under the rows says to type `/reload`. No buttons (2027-01-01).
 Pinned, it comes back after the reload.
 
 **Names** (2027-01-01, Mykel: "like Capital not CAPITAL or capital"; "capitalize every noun"). A feature has one name:
 its row, panel, folded bar and key say the same. Names, buttons and states are Title Case, "and" aside
-(`Buffs and Debuffs`, `World Map`, `Closed`; `ns.Title`); anything that is a sentence starts with a capital
+(`Buffs and Debuffs`, `To the Top`, `Closed`; `ns.Title`); anything that is a sentence starts with a capital
 (`ns.Sentence`, which every chat line goes through). A player reads "Notifications" for the whole and "card" for one.
 
 **Room for what is given back** (same day, Charon: "we will need to account for where the default
@@ -867,10 +867,10 @@ friends, guild. Chat: how many are new. MyUI: changes waiting for a reload (ambe
 **Home** ("features is really MyUI home and should never be fully offscreen"): the features panel, titled MyUI, folds
 where the others close (×, Escape, its key, an unpinned panel in a fight) and sits above the lists in its column, so it
 stays put. Someone new starts with it open, everyone else with it folded.
-**Scrolling**: a list longer than its panel takes the mouse wheel; "+N more" gives it more room if the column has any,
+**Scrolling**: a list longer than its panel takes the mouse wheel, and a line one pixel wide down its left edge shows which part is on screen; "+N more" gives it more room if the column has any,
 else turns the page, and at the end goes back to the top. Hiding the whole UI (Alt-Z, a cinematic) is not a close.
-**Each panel has its own size** (2027-01-01): small 0.7, medium 0.85, large 1, a letter in its header
-that a click moves on, or `/myui size <name> <size>`. All start small. The features panel's footer opens the history ("toasts"). × always closes and
+**Each panel has its own size** (2027-01-01): small 0.7, medium 0.85, large 1, three squares in its header with its own lit;
+a click on one picks it, or `/myui size <name> <size>`. All start small. × always closes and
 unpins. The quest list's rows are left-aligned like the history's; its hover card wears the
 same surface.
 

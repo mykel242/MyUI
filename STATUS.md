@@ -101,7 +101,7 @@ what was built; this is where it stands.
   the filter shows), right-click a row clears it, left-click acts (reply / who's online / chat /
   quests / bags).
 - **Map** (`Map.lua`, key "Show the map", `/myui map`): Blizzard's minimap moved into a panel,
-  square, zoomed out, zone + coords header, "world map" footer; ring / zoom buttons hidden;
+  square, zoomed out, zone + coords header; ring / zoom buttons hidden;
   LibDBIcon buttons stood in for by proxies (found as minimap children carrying `dataObject` —
   no LibStub, RULES), other buttons (landing-page orb) moved with strata + hit insets fixed.
 - **Fixes:** BuffFrame/DebuffFrame taint — Edit Mode resolved `MyUIDebuffAnchor` via `_G`

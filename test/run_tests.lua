@@ -4807,15 +4807,20 @@ do
             return still and not c.open and not c.frame:IsShown()
         end)())
     end
-    check("each panel has its own size: S, M, L in its header", (function()
+    check("each panel has its own size: three squares in its header, its own lit", (function()
         local c = Sm.all.features
         local start, k = Sm.SizeOf("features")
-        local letter = c.header.size.text:GetText()
-        c.header.size:Click()
-        local second = Sm.SizeOf("features")
-        c.header.size:Click()
-        c.header.size:Click()
-        return start == "small" and k == 0.7 and letter == "S" and second == "medium" and Sm.SizeOf("features") == "small"
+        local picks = c.header.size.picks
+        local function Lit()
+            local t = {}
+            for i, p in ipairs(picks) do if p.on then t[#t + 1] = i end end
+            return table.concat(t, ",")
+        end
+        local first = Lit()
+        picks[3]:Click()
+        local second, lit = Sm.SizeOf("features"), Lit()
+        picks[1]:Click()
+        return start == "small" and k == 0.7 and first == "1" and second == "large" and lit == "3" and Sm.SizeOf("features") == "small"
            and Sm.SizeOf("chat") == "small", second
     end)())
     check("  by command too, and a wrong word changes nothing", (function()
@@ -5158,6 +5163,21 @@ do
         local first = Names()
         check("a list longer than its panel says how many more, and takes the wheel", #first < 30
               and more.text:GetText() == ("+%d More"):format(30 - #first) and C.panel.__wheel == true, more.text:GetText())
+        -- Mykel, 2027-01-01: "like a scrollbar but not interactive".
+        local line = c.scroll.line
+        local function At() return -select(5, line.thumb:GetPoint(1)) end
+        local function Ends(t) return -select(5, t:GetPoint(1)) + t:GetHeight() end
+        Sm.PaintScroll(c)
+        local top = At()
+        check("  a line one pixel wide at its left edge says how much of it shows", line.track:IsShown() and line.thumb:IsShown()
+              and near(line.thumb:GetWidth() * c.k, Scale.Hairline()) and select(4, line.thumb:GetPoint(1)) == 0
+              and near(line.thumb:GetHeight() / line.track:GetHeight(), #first / 30)
+              and near(top, -select(5, line.track:GetPoint(1))))
+        C.panel.scripts.OnMouseWheel(C.panel, -1)
+        local moved = At() > top
+        Sm.ScrollBy(c, 99)
+        check("    it moves with the list, to the very end", moved and near(Ends(line.thumb), Ends(line.track)))
+        Sm.ScrollBy(c, -99)
         C.panel.scripts.OnMouseWheel(C.panel, -1)
         local after = Names()
         check("  the wheel moves down the list, as many rows as before", #after == #first and after[1] ~= first[1]
@@ -5177,7 +5197,7 @@ do
         check("  clicking +N more reaches every row, then the top", n == 30 and Names()[1] == first[1], n .. " in " .. clicks)
         c:Fold()
         check("a panel folds to its header, in its place", c.open and c.folded and c.bar:IsShown() and not C.IsOpen()
-              and C.panel.__wheel == false and select(2, c.bar:GetPoint(1)) == _G.UIParent)
+              and C.panel.__wheel == false and not line.thumb:IsShown() and select(2, c.bar:GetPoint(1)) == _G.UIParent)
         for _, e in ipairs(ns.Log.db.entries) do e.at = ns.Log.Now() - 10 end
         ns.Log.db.seen = ns.Log.Now() - 1
         ns.Log.Add("blue", "One")
@@ -5908,13 +5928,13 @@ do
     bars:Click()
     check("one that applies on /reload says so", S.On("bars") == false and F.Waiting("bars")
           and bars.state:GetText():find("Reload", 1, true) ~= nil
-          and F.panel.__header.title:GetText():find("1 to reload", 1, true) ~= nil)
+          and F.panel.__header.title:GetText():find("1 to reload", 1, true) ~= nil
+          and F.panel.note:GetText() == "1 change waits. Type /reload to apply.", F.panel.note:GetText())
     bars:Click()
     check("  and flipping it back waits for nothing", not F.Waiting("bars") and F.WaitingCount() == 0)
     S.Set("quests", true)
     PutAway()
-    check("its only button is Reload: nothing turns everything on or off at once", #F.panel.__footer.actions == 1
-          and F.panel.__footer.actions[1].text:GetText() == "Reload")
+    check("it has rows and no buttons under them", F.panel.__footer == nil)
     check("names read alike: each panel, its bar and its row say the same, every noun a capital", (function()
         for key, pk in pairs(F.PANELS) do
             local c, label = ns.Summon.all[pk], S.BY_KEY[key].label
@@ -5929,11 +5949,6 @@ do
         end
         return ns.Title("who's online") == "Who's Online"
     end)())
-    local was, reloaded = _G.ReloadUI, 0
-    _G.ReloadUI = function() reloaded = reloaded + 1 end
-    F.panel.__footer.actions[1]:Click()
-    _G.ReloadUI = was
-    check("the reload button reloads (a click is a hardware event)", reloaded == 1)
     Home()
     F.Close()
     check("  and it folds: home does not close", not F.IsOpen() and F.summon.open and F.summon.bar:IsShown())
