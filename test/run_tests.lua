@@ -4994,6 +4994,32 @@ do
            and zoom:GetAlpha() == 1, ("%s %s %s %s %s %s"):format(tostring(out), tostring(btn:GetParent() == mm),
            tostring(p2), tostring(rel2 == mm), tostring(btn:GetWidth()), tostring(zoom:GetAlpha()))
     end)())
+    check("the ring is hidden while the map is out, stays hidden, and goes back with it", (function()
+        local was, ring = _G.MinimapBackdrop, mock.frame({ name = "MinimapBackdrop", parent = mm, shown = true })
+        _G.MinimapBackdrop = ring
+        ring:SetAlpha(1)
+        M.Toggle()
+        local gone = not ring:IsShown()
+        ring:SetAlpha(1)
+        ring:Show()
+        mock.advance(ns, 1, 4)
+        local still = not ring:IsShown() and ring:GetAlpha() == 0
+        M.Toggle()
+        local back = ring:IsShown() and ring:GetAlpha() == 1
+        _G.MinimapBackdrop = was
+        return gone and still and back, ("%s %s %s"):format(tostring(gone), tostring(still), tostring(back))
+    end)())
+    check("after a fight the map's panel fades in, and ends solid", (function()
+        M.Toggle()
+        ns.Summon.driver:Fire("PLAYER_REGEN_DISABLED")
+        ns.Summon.driver:Fire("PLAYER_REGEN_ENABLED")
+        mock.advance(ns, ns.Summon.BACK_AFTER + 0.3, 24)
+        local mid, open = M.panel:GetAlpha(), M.open
+        mock.advance(ns, 1.5, 30)
+        local done = M.panel:GetAlpha()
+        M.Toggle()
+        return open and mid < 1 and done == 1, ("%s %s"):format(tostring(mid), tostring(done))
+    end)())
     check("a new area redraws the open map, twice, the zoom left as it was", (function()
         mock.advance(ns, 2, 8)
         mm.zooms = {}

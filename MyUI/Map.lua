@@ -149,6 +149,30 @@ function Map.Proxy(name, original)
     return p
 end
 
+-- The ring and compass, and the zoom buttons.
+function Map.Furniture()
+    local mm = _G.Minimap
+    return { _G.MinimapBackdrop, mm and mm.ZoomIn, mm and mm.ZoomOut, mm and mm.ZoomHitArea }
+end
+
+--- Put the furniture out of sight; again on every tick, as it came back
+-- (Mykel, 2027-01-01: the round ring over the square map after a fight, "that
+-- old artifact"). The ring is hidden, not only clear: nothing that sets an
+-- alpha can show it. The zoom buttons stay clear: the client shows those
+-- itself whenever the pointer is on the map.
+function Map.Bare()
+    local furniture = Map.Furniture()
+    for i = 1, 4 do
+        local f = furniture[i]
+        if f then
+            if f:GetAlpha() ~= 0 then f:SetAlpha(0) end
+            if f.EnableMouse and f:IsMouseEnabled() then f:EnableMouse(false) end
+        end
+    end
+    local ring = furniture[1]
+    if ring and ring:IsShown() then ring:Hide() end
+end
+
 --- Line the buttons up in the footer, right to left; remember where each was.
 function Map.Gather()
     Map.kept = {}
@@ -184,15 +208,11 @@ function Map.Gather()
     end
     -- The furniture that only fits the corner.
     local mm = _G.Minimap
-    local furniture = { _G.MinimapBackdrop, mm and mm.ZoomIn, mm and mm.ZoomOut, mm and mm.ZoomHitArea }
+    local furniture = Map.Furniture()
     for i = 1, 4 do   -- not ipairs: any of them may be missing
-        local f = furniture[i]
-        if f then
-            Map.kept[#Map.kept + 1] = Keep(f)
-            f:SetAlpha(0)
-            if f.EnableMouse then f:EnableMouse(false) end
-        end
+        if furniture[i] then Map.kept[#Map.kept + 1] = Keep(furniture[i]) end
     end
+    Map.Bare()
     if mm and mm.SetMaskTexture then mm:SetMaskTexture(Map.SQUARE_MASK) end
     return #Map.kept
 end
@@ -308,6 +328,7 @@ function Map.Show()
     local function tick()
         if not Map.open then return end
         Map.Paint()
+        Map.Bare()
         C_Timer.After(Map.TICK, tick)
     end
     C_Timer.After(Map.TICK, tick)

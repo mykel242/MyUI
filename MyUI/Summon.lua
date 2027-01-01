@@ -881,15 +881,18 @@ function Summon.FadeIn(c)
         if e then e.slowIn = Summon.BACK_FADE end
         return
     end
-    if not c.fade then
-        c.fade = c.frame:CreateAnimationGroup()
-        local a = c.fade:CreateAnimation("Alpha")
-        a:SetDuration(Summon.BACK_FADE)
-        a:SetFromAlpha(0)
-        a:SetToAlpha(1)
+    -- Stepped by hand, not an Alpha animation: a panel holds other frames
+    -- (the minimap) whose own alpha is not ours to animate.
+    local start = ns.Reveal.Now()
+    c.fading = start
+    c.frame:SetAlpha(0)
+    local function step()
+        if c.fading ~= start then return end
+        local at = c.open and math.min((ns.Reveal.Now() - start) / Summon.BACK_FADE, 1) or 1
+        c.frame:SetAlpha(at)
+        if at < 1 then C_Timer.After(0.02, step) else c.fading = nil end
     end
-    c.fade:Stop()
-    c.fade:Play()
+    C_Timer.After(0.02, step)
 end
 
 --- The fight is over: what it put away comes back, unless another starts.
