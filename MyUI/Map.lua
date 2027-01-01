@@ -244,8 +244,31 @@ function Map.Where()
     return zone, nil
 end
 
+Map.width = Map.WIDTH   -- narrower where the corner is (Map.Fit)
+Map.HEADER_RIGHT = 90   -- the size, pin and close, and the gaps
+Map.MIN_WIDTH = 230     -- the header still fits: zone, place, size, pin, close
+
 local function Size()
-    return U(Map.WIDTH - 2 * ns.Summon.PAD)
+    return U(Map.width - 2 * ns.Summon.PAD)
+end
+
+local function Shape()
+    panel:SetSize(U(Map.width), ns.Summon.Top(false) + Size() + U(4) + U(ns.Summon.FOOTER_H) + U(4))
+    panel.area:SetSize(Size(), Size())
+end
+
+--- Draw the map this wide (SPEC units, up to WIDTH), text and all else the
+-- same: what fits beside Blizzard's buffs in the corner (Summon.FitFirst).
+function Map.Fit(width)
+    width = math.max(Map.MIN_WIDTH, math.min(Map.WIDTH, math.floor(width)))
+    if width == Map.width then return end
+    Map.width = width
+    Shape()
+    local mm = _G.Minimap
+    if Map.open and type(mm) == "table" then
+        mm:SetSize(Size(), Size())
+        Map.RedrawSoon()
+    end
 end
 
 function Map.Build()
@@ -253,7 +276,6 @@ function Map.Build()
     local S = ns.Summon
     panel = CreateFrame("Frame", "MyUIMap", UIParent)
     ns.Summon.Depth(panel)
-    panel:SetSize(U(Map.WIDTH), S.Top(false) + Size() + U(4) + U(S.FOOTER_H) + U(4))
     local d = S.DOCK.right
     panel:SetPoint(d.point, UIParent, d.point, U(d.x), U(d.y))
     local header = S.Chrome(panel, "Map")
@@ -262,7 +284,7 @@ function Map.Build()
     panel.where = ns.Frames.Text(panel, 10, "textDim", "RIGHT")
     panel.where:SetPoint("RIGHT", header.size, "LEFT", -U(6), 0)
     panel.area = CreateFrame("Frame", nil, panel)
-    panel.area:SetSize(Size(), Size())
+    Shape()
     panel.area:SetPoint("TOP", panel, "TOP", 0, -S.Top(false))
     S.Footer(panel, "world map", function() Map.WorldMap() end, nil)
     panel:Hide()
@@ -273,6 +295,7 @@ function Map.Build()
         hide = function() Map.Hide() end,
         -- A minimap that changed size has no ground until it is redrawn.
         resized = function() Map.RedrawSoon() end,
+        fit = function(width) Map.Fit(width) end, minWidth = Map.MIN_WIDTH,
     })
     S.Mouse(panel, false)
     return panel
@@ -283,6 +306,12 @@ function Map.Paint()
     local zone, coords = Map.Where()
     panel.__header.title:SetText(zone ~= "" and zone or "Map")
     panel.where:SetText(coords or "")
+    -- A long zone name ends in dots before it reaches the place.
+    local w = coords and panel.where.GetStringWidth and panel.where:GetStringWidth() or 0
+    if type(w) ~= "number" or ns.Compat.IsSecret(w) then w = 0 end
+    local title = panel.__header.title
+    title:SetWordWrap(false)
+    title:SetWidth(math.max(U(40), Size() - w - U(Map.HEADER_RIGHT)))
 end
 
 --- Charon (2026-11-26): "our minimap is blank" -- blips, no ground. The

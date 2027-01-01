@@ -550,7 +550,47 @@ function Summon.Origin(side)
             end
         end
     end
+    -- Its first panel was narrowed to stand beside them: the top after all.
+    if Summon.fitted[side] then y = U(d.y) end
     return d.point, x, y
+end
+
+--- 2027-01-01 (Mykel, a new install): "the minimap appears below the gap left
+-- by the stock map". Blizzard's buffs and debuffs reach a little way into the
+-- column's width (and their frames are far larger than what they show), so the
+-- column went under them, leaving the corner empty. The corner is only a bit
+-- narrower than a panel: a first panel that can be drawn narrower is, and
+-- stays at the top. Not beside a frame that leaves too little, and not when
+-- the column has stepped aside.
+Summon.fitted = {}      -- side -> how far down the frames beside it reach
+
+function Summon.FitFirst(side, c)
+    Summon.fitted[side] = nil
+    if not (c and c.fit) then return end
+    local d = Summon.DOCK[side]
+    local _, x, y = Summon.Origin(side)
+    local width = Summon.WIDTH
+    if y < U(d.y) and x == U(d.x) then
+        local W = _G.UIParent:GetWidth()
+        local H = _G.UIParent:GetHeight()
+        local gap, free = U(Summon.DOCK_GAP), U(Summon.WIDTH) * c.k
+        for _, f in ipairs(Summon.GivenBack()) do
+            local l, r, t = Rect(f)
+            if l and t > H / 2 then
+                if side == "right" and l < W + x and r > W + x - U(Summon.WIDTH) then
+                    free = math.min(free, W + x - r - gap)
+                elseif side == "left" and r > x and l < x + U(Summon.WIDTH) then
+                    free = math.min(free, l - gap - x)
+                end
+            end
+        end
+        local fits = free / c.k / U(1)
+        if fits >= (c.minWidth or Summon.WIDTH) then
+            width = fits
+            Summon.fitted[side] = y
+        end
+    end
+    c.fit(width)
 end
 
 -- ---------------------------------------------------------------------------
@@ -706,7 +746,10 @@ function Summon.Layout()
         end
     end
     local function byOrder(a, b) return (a.order or 0) < (b.order or 0) end
-    for _, col in pairs(columns) do table.sort(col, byOrder) end
+    for side, col in pairs(columns) do
+        table.sort(col, byOrder)
+        Summon.FitFirst(side, col[1])
+    end
     -- A panel whose least does not fit moves to the other column, last
     -- first, while the other has room for it.
     for _, side in ipairs({ "left", "right" }) do
@@ -741,7 +784,12 @@ function Summon.Layout()
             c.frame:ClearAllPoints()
             if prev then
                 local edge = side == "left" and "LEFT" or "RIGHT"
-                c.frame:SetPoint("TOP" .. edge, prev.frame, "BOTTOM" .. edge, 0, -U(Summon.DOCK_GAP) / c.k)
+                local down = U(Summon.DOCK_GAP)
+                -- Full width again, so clear of what the first stood beside.
+                if prev == col[1] and Summon.fitted[side] then
+                    down = math.max(down, oy - (prev.frame:GetHeight() or 0) * prev.k - Summon.fitted[side])
+                end
+                c.frame:SetPoint("TOP" .. edge, prev.frame, "BOTTOM" .. edge, 0, -down / c.k)
             else
                 -- A frame's offsets are in its own scale.
                 c.frame:SetPoint(point, UIParent, point, ox / c.k, oy / c.k)
@@ -772,6 +820,8 @@ function Summon.Attach(spec)
                 -- How it shares its column (Summon.Share); none: a fixed size.
                 rowH = spec.rowH, want = spec.want, prefer = spec.prefer, min = spec.min,
                 chrome = spec.chrome, expanded = spec.expanded, resized = spec.resized,
+                -- It can be drawn narrower (Summon.FitFirst).
+                fit = spec.fit, minWidth = spec.minWidth,
                 -- Its alpha is the reveal engine's, under this name.
                 entry = spec.entry }
     -- Panels that asked to close on Escape (they put themselves in

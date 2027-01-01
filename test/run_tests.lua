@@ -5677,6 +5677,48 @@ do
         local _, x1, y1 = ns.Summon.Origin("right")
         check("a short Blizzard frame given back: the column starts under it",
               near(x1, x0) and y1 < -(1200 - 940), y1)
+        -- Mykel, a new install: MyUI's map went under the gap, not in it.
+        do
+            local Sm, M = ns.Summon, ns.Map
+            local debuffs = mock.frame({ name = "DebuffFrame" })
+            local wasD = _G.DebuffFrame
+            _G.DebuffFrame = debuffs
+            S.Set("minimap", true); S.Set("buffs", false)
+            local wasM = _G.Minimap
+            _G.Minimap = mock.frame({ name = "Minimap", parent = cluster, shown = true })
+            M.Build(); M.summon:Open()
+            local k, u = M.summon.k, Scale.U(1)
+            local edge = 2000 + Scale.U(-16)
+            debuffs:Show()
+            -- Reaching into the panel's width by a little, 250 tall from the top.
+            debuffs.__rect = { 1500, 950, edge - 270 * k * u - Scale.U(Sm.DOCK_GAP), 1190 }
+            Sm.Layout()
+            local _, _, _, _, my = M.panel:GetPoint(1)
+            check("  beside Blizzard's buffs the map narrows and keeps the corner",
+                  M.width < M.WIDTH and M.width >= 265 and near(my * k, Scale.U(-28), 0.1), M.width .. " " .. my)
+            ns.Features.Open()
+            local wasDock = Sm.all.features.dock
+            Sm.all.features.dock = "right"
+            Sm.Layout()
+            local rel, down
+            _, rel, _, _, down = ns.Features.panel:GetPoint(1)
+            local top = Scale.U(-28) - M.panel:GetHeight() * k + down * Sm.all.features.k
+            check("  the panel after it is clear of them", rel == M.panel and top <= 950 - 1200, top)
+            Sm.all.features.dock = wasDock
+            ns.Features.Close()
+            debuffs.__rect = { 1500, 950, edge - 100 * k * u, 1190 }
+            Sm.Layout()
+            _, _, _, _, my = M.panel:GetPoint(1)
+            check("  with too little room it goes under them, full width", M.width == M.WIDTH and my * k < 950 - 1200, my)
+            S.Set("buffs", true)
+            Sm.Layout()
+            _, _, _, _, my = M.panel:GetPoint(1)
+            check("  and with them gone it is at the top, full width", M.width == M.WIDTH and near(my * k, Scale.U(-28), 0.1))
+            M.summon:SetPinned(false)
+            M.summon:Close("asked")
+            _G.DebuffFrame, _G.Minimap = wasD, wasM
+            S.Set("minimap", false)
+        end
         S.Set("quests", false)
         local _, x2 = ns.Summon.Origin("right")
         check("  a tall one: the column steps aside, left of it", x2 <= -(2000 - 1740), x2)
