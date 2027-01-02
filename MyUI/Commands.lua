@@ -1000,6 +1000,7 @@ local HANDLERS = {
             local point, x, y = S.Origin(side)
             ns.Raw(("  %s: %s %+.1f %+.1f, floor %.1f, span %s"):format(side, point, x, y, S.Floor(side),
                    tostring(S.Span(side))))
+            if #S.moved[side] > 0 then ns.Raw("    moved by " .. table.concat(S.moved[side], ", ")) end
         end
         local keys = {}
         for k in pairs(S.all) do keys[#keys + 1] = k end

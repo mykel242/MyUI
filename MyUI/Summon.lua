@@ -155,7 +155,7 @@ function Summon.Chrome(frame, title)
     Summon.Surface(frame)
     local h = {}
     h.title = ns.Theme.Text(frame, ns.Theme.TITLE, "textPrimary", "LEFT")
-    h.title:SetPoint("TOPLEFT", frame, "TOPLEFT", U(Summon.PAD), -U(8))
+    h.title:SetPoint("LEFT", frame, "TOPLEFT", U(Summon.PAD), -U(13))     -- the buttons' middle
     h.title:SetText(title or "")
     h.close = CloseButton(frame)
     h.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -U(Summon.PAD - 2), -U(6))
@@ -382,7 +382,7 @@ function Summon.Scroll(c, total, cap, token, flip)
 end
 
 --- Where you are in a list longer than its panel: one pixel wide down the
--- panel's right edge, the part on screen lit (Mykel, 2027-01-01: "like a
+-- panel's right side, just inside its edge, the part on screen lit (Mykel, 2027-01-01: "like a
 -- scrollbar but not interactive"). Nothing when everything fits.
 function Summon.PaintScroll(c)
     local s, f = c.scroll, c.frame
@@ -408,7 +408,7 @@ function Summon.PaintScroll(c)
         t:SetWidth(Scale.Hairline() / c.k)
         t:SetHeight(p[2])
         t:ClearAllPoints()
-        t:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -top - p[1])
+        t:SetPoint("TOPRIGHT", f, "TOPRIGHT", -U(4), -top - p[1])
         t:Show()
     end
     return true
@@ -647,10 +647,22 @@ function Summon.ColumnWidth(side)
     return U(Summon.WIDTH) * (k or Summon.SIZES[Summon.SIZE_DEFAULT])
 end
 
+--- Does this Blizzard frame stand low, with room enough for a column over it?
+-- Then the column ends above it. Blizzard's chat is a little taller than half
+-- the screen: stepping aside for it put the left column mid-screen (Mykel,
+-- 2027-01-02).
+local function Below(t, b, H)
+    if t <= H / 2 + 1 then return true end
+    return b < H / 2 and H - t + U(Summon.DOCK_TOP) - U(Summon.DOCK_GAP) >= H * Summon.MIN_SPAN
+end
+
+Summon.moved = {}
+
 --- Where a dock column starts: point, x, y in UI units against UIParent.
 function Summon.Origin(side)
     local d = Summon.DOCK[side]
     local x, y = U(d.x), U(d.y)
+    Summon.moved[side] = {}      -- by what, for /myui panels
     local ui = _G.UIParent
     local W = ui and ui.GetWidth and ui:GetWidth() or 0
     local H = ui and ui.GetHeight and ui:GetHeight() or 0
@@ -660,7 +672,7 @@ function Summon.Origin(side)
         for _, name in ipairs(Summon.EDGE_FRAMES.left) do
             local f = _G[name]
             local r = f and f.IsShown and f:IsShown() and EdgeRight(f)
-            if r and r > 0 then x = math.max(x, r + gap) end
+            if r and r > 0 then x = math.max(x, r + gap) Summon.moved[side][1] = name end
         end
     end
     for _, f in ipairs(Summon.GivenBack()) do
@@ -668,7 +680,10 @@ function Summon.Origin(side)
         if l then
             local cl, cr
             if side == "left" then cl, cr = x, x + colW else cr = W + x; cl = cr - colW end
-            if r > cl and l < cr and t > H / 2 then
+            if r > cl and l < cr and not Below(t, b, H) then
+                local by = Summon.moved[side]
+                by[#by + 1] = ("%s (%.0f to %.0f, %.0f to %.0f up)"):format(
+                    f.GetName and f:GetName() or "a frame", l, r, b, t)
                 -- Charon: at login, Blizzard's party frames given back
                 -- briefly reported a rect that put the whole left column
                 -- under the screen's bottom. Going under a frame may never
@@ -812,7 +827,7 @@ function Summon.Floor(side)
     if side == "left" then cl, cr = x, x + colW else cr = W + x; cl = cr - colW end
     for _, f in ipairs(Summon.GivenBack()) do
         local l, r, t, b = Rect(f)
-        if l and r > cl and l < cr and t <= H / 2 + 1 and t > floor then
+        if l and r > cl and l < cr and Below(t, b, H) and t + U(Summon.DOCK_GAP) > floor then
             floor = t + U(Summon.DOCK_GAP)
         end
     end

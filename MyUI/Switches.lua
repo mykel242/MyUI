@@ -17,7 +17,8 @@ local Switches = {}
 ns.Switches = Switches
 
 -- tucks: MyUI draws nothing of its own there, it only puts Blizzard's away.
--- The features panel says "Hidden" and "Shown" for those, not "On" and "Off".
+-- Not features, so MyUI home does not list them (Mykel, 2027-01-02: "I don't
+-- think it should be here in settings"): `/myui override` still sets them.
 --
 -- In the order /myui override lists them. Your pet peeves first.
 Switches.LIST = {
@@ -32,7 +33,7 @@ Switches.LIST = {
     -- 2026-11-26 (Mykel, Charon): "chat and social should be separated -
     -- chat is a bigger lift to get right but social is very useful already".
     { key = "social", label = "Who's Online", mine = "Friends and guild, and a card as they come on." },
-    { key = "minimap", yields = { "SexyMap", "BasicMinimap", "ElvUI" }, label = "Map", mine = "The minimap in a panel you can fold, close and pin.",
+    { key = "minimap", yields = { "SexyMap", "BasicMinimap", "ElvUI" }, label = "Map", mine = "The minimap in a panel you can fold and close.",
       frames = { "Minimap", "MinimapMap" } },
     { key = "bars", yields = { "Bartender4", "Dominos", "ElvUI" }, label = "Action Bars", mine = "One row, with a page on each modifier key.",
       frames = { "MainBar", "StanceBar" }, reload = true },

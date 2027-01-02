@@ -370,7 +370,7 @@ local function Row()
     r.text = ns.Theme.Text(r, 11, "textPrimary", "LEFT")
     r.text:SetWordWrap(false)
     r.dot = ns.Summon.Dot(r)
-    r.dot:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -U(8))
+    r.dot:SetPoint("RIGHT", r.text, "LEFT", -U(ns.Summon.GAP), 0)     -- the middle of its line
     r.trough = r:CreateTexture(nil, "BACKGROUND", nil, 1)
     ns.Theme.Fill(r.trough, "trough")
     r.trough:SetHeight(U(Quests.BAR_H))

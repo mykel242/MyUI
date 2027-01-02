@@ -892,7 +892,9 @@ on or off; "Open" beside the switch brings back a closed panel. Every panel has 
 Hide in Combat: away for a fight, back after; Only When Opened: a fight or a logout puts it away for good) and Size. A
 panel closed by hand stays closed after a reload, whatever its setting. Notifications add which loot gets a card; Party
 and Raid its show and its layout, each drawn, for your role now; Action Bars the pages on other keys; Player, Target and
-Focus the health percent. What only hides a piece of Blizzard's has no page: its name is its switch. Text size is the
+Focus the health percent. Pieces of
+Blizzard's that are only put away (buffs, cast bar, cooldowns, menu and bags, damage meter) are not features and not
+listed (Mykel: "I don't think it should be here in settings"); `/myui override` still sets them. Text size is the
 theme's, apart from a panel's. The quest list's rows are left-aligned like the history's; its hover card wears the
 same surface.
 

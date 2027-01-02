@@ -204,23 +204,52 @@ end
 Theme.TITLE = 14
 Theme.SIZES = { [9] = 11, [10] = 12, [11] = 13 }
 
-local has = {}
---- Can the game draw this file? One added since the game was started may
--- have to wait for the next start.
+-- The client starts reading a font file when it is first asked for, and says
+-- no until it has it. Taken for the answer, that first no left every panel in
+-- the game's font (Mykel, 2027-01-02). So: ask as this file loads, never keep
+-- a no, and dress everything again once the answer is yes (AwaitFont).
+local has, probes = {}, {}
+--- Can the game draw this file yet?
 function Theme.Has(file)
-    if has[file] == nil then
-        Theme.probe = Theme.probe or UIParent:CreateFontString(nil, "BACKGROUND")
-        local ok, yes = pcall(Theme.probe.SetFont, Theme.probe, file, 12, "")
+    if not has[file] then
+        probes[file] = probes[file] or UIParent:CreateFontString(nil, "BACKGROUND")
+        local ok, yes = pcall(probes[file].SetFont, probes[file], file, 12, "")
         has[file] = ok and yes ~= false
     end
     return has[file]
 end
+
+--- Ask for every font there is to choose.
+function Theme.RequestFonts()
+    for _, f in ipairs(Theme.FONTS) do Theme.Has(f.file) Theme.Has(f.bold) end
+end
+Theme.RequestFonts()
+
+Theme.FONT_TRIES = { 0, 0.5, 2, 5, 10 }
+Theme.shown = nil        -- the files everything was last dressed in
+
+--- The chosen font has come since things were drawn: dress them in it.
+function Theme.AwaitFont()
+    Theme.RequestFonts()
+    if Theme.shown ~= Theme.FontFile() .. Theme.FontFile(true) then Theme.Apply("font") end
+end
+
+local waiter = CreateFrame("Frame")
+waiter:RegisterEvent("PLAYER_ENTERING_WORLD")
+waiter:SetScript("OnEvent", function()
+    for _, t in ipairs(Theme.FONT_TRIES) do C_Timer.After(t, Theme.AwaitFont) end
+end)
+Theme.waiter = waiter
 
 function Theme.FontFile(bold)
     local f = Theme.Chosen("font")
     local file = bold and f.bold or f.file
     return Theme.Has(file) and file or Theme.GAME_FONT
 end
+
+-- Texts dressed by hand (the action bar's keys, the chat box): what in, so a
+-- new font reaches them too.
+local worn = setmetatable({}, { __mode = "k" })
 
 local families = {}
 --- The chosen font at a height, with the game's own for the scripts it lacks.
@@ -244,6 +273,7 @@ end
 -- font object brings its own alignment: the text's is put back.
 function Theme.SetFont(text, height, flags, bold)
     flags = flags or ""
+    worn[text] = { height, flags, bold }
     local file = Theme.FontFile(bold)
     local family = Family(file, height, flags)
     if not family then return text:SetFont(file, height, flags) end
@@ -360,6 +390,12 @@ function Theme.Apply(what)
     for obj, p in pairs(painted) do list[#list + 1] = { obj, p[1], p[2], p[3] } end
     if what == nil or what == "font" or what == "text" then
         for _, fs in ipairs(texts) do Dress(fs) end
+        if what ~= "text" then
+            local all = {}
+            for fs, w in pairs(worn) do if not fs.__size then all[#all + 1] = { fs, w } end end
+            for _, p in ipairs(all) do Theme.SetFont(p[1], p[2][1], p[2][2], p[2][3]) end
+            Theme.shown = Theme.FontFile() .. Theme.FontFile(true)
+        end
         if what ~= "text" and ns.Frames and ns.Frames.RestyleText then ns.Frames.RestyleText() end
     end
     for _, p in ipairs(list) do p[2](p[1], p[3], p[4]) end

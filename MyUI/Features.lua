@@ -151,11 +151,11 @@ local function BuildRow(parent, index)
     return row
 end
 
---- A switch's state in a word.
-function Features.Word(s, on)
-    if s.tucks then return on and "Hidden" or "Shown" end
-    if Features.Closed(s.key) then return "Closed" end
-    return on and "On" or "Off"
+--- What home lists: what MyUI draws. (Switches.LIST has the rest: pieces of
+-- Blizzard's that are only put away.)
+Features.LIST = {}
+for _, s in ipairs(ns.Switches.LIST) do
+    if not s.tucks then Features.LIST[#Features.LIST + 1] = s end
 end
 
 -- The keys worth knowing, in this order; only the ones that are set.
@@ -380,7 +380,7 @@ end
 
 -- The rows, home's own two and the status line; or the page and the line.
 local function RowsNow()
-    return (Features.page and panel.pages[Features.page].rows or #ns.Switches.LIST + 2) + 1
+    return (Features.page and panel.pages[Features.page].rows or #Features.LIST + 2) + 1
 end
 
 function Features.Build()
@@ -396,7 +396,7 @@ function Features.Build()
 
     Features.settings = Features.Pages()
     panel.rows, panel.pages = {}, {}
-    for i, s in ipairs(ns.Switches.LIST) do
+    for i, s in ipairs(Features.LIST) do
         local row = BuildRow(panel, i)
         row.switch = s
         row.page = Features.settings[s.key] and s.key
@@ -464,10 +464,9 @@ function Features.Refresh()
         -- Stood down for another addon, and not set by the player: say which.
         local stood = not on and ns.Switches.Standing()[s.key]
         if stood and ns.db and ns.db.switches and ns.db.switches[s.key] ~= nil then stood = nil end
-        row.state:SetText(waiting and "Reload" or stood or closed and "Open"
-                          or s.tucks and Features.Word(s, on) or "")
+        row.state:SetText(waiting and "Reload" or stood or closed and "Open" or "")
         ns.Theme.Ink(row.state, waiting and "notifAmber" or closed and "accent" or "textDim")
-        row.word:SetWidth(U((stood or s.tucks) and 90 or (closed or waiting) and 50 or 1))
+        row.word:SetWidth(U(stood and 90 or (closed or waiting) and 50 or 1))
         row.word:EnableMouse(rows and closed)
         row.toggle:EnableMouse(rows)
         row:EnableMouse(rows)

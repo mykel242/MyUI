@@ -5290,8 +5290,8 @@ do
         local function Ends(t) return -select(5, t:GetPoint(1)) + t:GetHeight() end
         Sm.PaintScroll(c)
         local top = At()
-        check("  a line one pixel wide at its right edge says how much of it shows", line.track:IsShown() and line.thumb:IsShown()
-              and near(line.thumb:GetWidth() * c.k, Scale.Hairline()) and line.thumb:GetPoint(1) == "TOPRIGHT" and select(4, line.thumb:GetPoint(1)) == 0
+        check("  a line one pixel wide just inside its right edge says how much of it shows", line.track:IsShown() and line.thumb:IsShown()
+              and near(line.thumb:GetWidth() * c.k, Scale.Hairline()) and line.thumb:GetPoint(1) == "TOPRIGHT" and near(select(4, line.thumb:GetPoint(1)), -Scale.U(4))
               and near(line.thumb:GetHeight() / line.track:GetHeight(), #first / 30)
               and near(top, -select(5, line.track:GetPoint(1))))
         C.panel.scripts.OnMouseWheel(C.panel, -1)
@@ -6136,6 +6136,31 @@ do
     F.Close()
     F.Open()
     check("  folded and opened again, it is home", not look:IsShown() and F.panel.rows[1]:IsShown())
+    check("a font the game has not read yet is asked for again, and drawn once it has", (function()
+        local file = T.Chosen("font").file
+        local probe = _G.UIParent:CreateFontString()
+        local real = probe.SetFont
+        local late = T.FONTS[2]
+        local other, old = late.file, T.Chosen("font").key
+        late.file = "not\\read\\yet.ttf"
+        local ready = false
+        local make = _G.UIParent.CreateFontString
+        _G.UIParent.CreateFontString = function(...)
+            local fs = make(...)
+            fs.SetFont = function(_, f) return ready or f ~= late.file end
+            return fs
+        end
+        T.Set("font", late.key)
+        local before = T.FontFile()
+        ready = true
+        local after = T.FontFile()
+        T.AwaitFont()
+        local drawn = T.shown:find(late.file, 1, true) ~= nil
+        _G.UIParent.CreateFontString = make
+        late.file = other
+        T.Set("font", old)
+        return before == T.GAME_FONT and after == "not\\read\\yet.ttf" and drawn and T.FontFile() == file
+    end)())
     check("text has its own size, apart from its panel's", (function()
         local function Height() return Last(text, "SetFont")[2] end
         local was = Height()
@@ -6177,16 +6202,12 @@ do
     F.Snapshot()
     run("features")
     check("/myui features opens a panel", F.IsOpen())
-    check("  one row per switch, every one on", #F.panel.rows == #S.LIST and (function()
+    check("  one row per feature, every one on; none for what is only put away", #F.panel.rows == 8 and (function()
         for _, r in ipairs(F.panel.rows) do
             local c = F.PANELS[r.switch.key] and ns.Summon.all[F.PANELS[r.switch.key]]
-            if not r.toggle.on or r.state:GetText() ~= (r.switch.tucks and "Hidden" or c and not c.open and "Open" or "") then return false end
+            if not r.toggle.on or r.state:GetText() ~= (c and not c.open and "Open" or "") then return false end
         end
         return true
-    end)())
-    check("  one that only puts Blizzard's away says hidden and shown", (function()
-        local s = S.BY_KEY.meter
-        return F.Word(s, true) == "Hidden" and F.Word(s, false) == "Shown" and F.Word(S.BY_KEY.bars, true) == "On"
     end)())
     check("  those come after the ones MyUI replaces", (function()
         local seen = {}
@@ -6295,11 +6316,6 @@ do
         F.panel.own[2]:Click()
         check("home's own: it has no \"only when opened\"", F.page == "home" and #F.panel.pages.home.chips == 5)
         F.Turn(nil)
-        local buffs = Row("buffs")
-        buffs:Click()
-        check("a feature with nothing to set: its name is its switch", F.page == nil and not S.On("buffs")
-              and buffs.state:GetText() == "Shown")
-        buffs:Click()
         check("every page opens, and every setting has one choice lit", (function()
             for key in pairs(F.settings) do
                 F.Turn(key)
@@ -6428,6 +6444,12 @@ do
         local _, px, py = ns.Summon.Origin("left")
         check("  a frame that would leave the column too short: stepped aside, not gone under",
               px >= 150 and near(py, Scale.U(-16)), px .. "," .. py)
+        -- Blizzard's chat: a little over half the screen, and low. The column
+        -- ends above it (Mykel, 2027-01-02: it stood mid-screen).
+        party.__rect = { 10, 50, 610, 610 }
+        local _, ax, ay = ns.Summon.Origin("left")
+        check("  one that stands low, with room over it: the column stays at the edge and ends above it",
+              near(ax, Scale.U(16)) and near(ay, Scale.U(-16)) and ns.Summon.Floor("left") > 610, ax .. "," .. ay)
         S.Set("group", true)
         _G.CompactPartyFrame = wasP
         -- A layout of their own: no cooldowns low down to keep clear of.
@@ -6518,13 +6540,15 @@ do
     check("  off again stores nothing: off is the default while Bartender4 is loaded",
           ns.db.switches.bars == nil and not S.On("bars"))
     local F = ns.Features
+    F.Snapshot()          -- as after a login
     F.Refresh()
     local row
-    for _, r in ipairs(F.panel.rows) do if r.switch.key == "meter" then row = r end end
-    check("the features panel names the addon", row and row.state:GetText():find("Details", 1, true) ~= nil)
+    for _, r in ipairs(F.panel.rows) do if r.switch.key == "bars" then row = r end end
+    check("the features panel names the addon", row and row.state:GetText() == "Bartender4")
     _G.C_AddOns = wasAddOns
     S.standing = nil
     ns.db.switches, ns.db.stoodDown = saved, savedStood
+    F.Snapshot()
     F.Refresh()
 end
 
