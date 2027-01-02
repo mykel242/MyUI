@@ -23,9 +23,6 @@ Download `MyUI-<version>.zip` from the
 | **Beta** | GitHub prereleases and Forgejo; newest 10 kept | `vX.Y.Z-N-g<sha>` | test players; one per merge to `main` |
 | **PR build** | Forgejo only; deleted when the PR closes | `pr<N>-<sha>` | the author, testing a branch |
 
-Betas and PR builds also carry `MyUI_Test-<version>.zip`, the in-game test harness. It is
-for test kits only and never needed to play.
-
 An addon manager such as InterWoven can follow any track. A new or changed file is picked up
 by `/reload`; no restart is needed.
 
@@ -120,10 +117,10 @@ a `/reload` it can be read from `WTF/Account/<account>/SavedVariables/MyUI.lua`.
 
 ```
 MyUI/              the addon (Core, Guard, Reveal, Summon, Switches, Clear, Keep, ...)
-MyUI_Test/         in-game test suites and screenshot harness; ships as its own zip
 design/current/    SPEC, PLAN, RULES and decision records
 test/              offline tests against a 12.1 mock (secrets throw, setters enforce taint)
-tools/             release.sh, ci.sh, toc/dependency checks, screenshot diffing
+tools/             release.sh, ci.sh, toc/dependency checks
+archive/           the retired in-game test harness; not built or kept up to date
 rules_lint.py      the static compliance scan
 smoke.sh           every check that runs without the client
 API-NOTES-12.1.md  verified 12.1 behaviour, with citations
@@ -142,7 +139,7 @@ python3 test/test_lint.py
 ```
 
 The offline suite cannot see a frame in the wrong place; `/myui test` runs the in-game
-checklist, and `MyUI_Test` runs suites that set states from code and take screenshots.
+checklist.
 
 Work goes through pull requests on Forgejo, which push-mirrors to GitHub:
 

@@ -7,8 +7,7 @@
 # Push to main: the same, then a prerelease (tools/release.sh names it by
 #   git describe --tags --long).
 # Tag v*: the same, then the release.
-# The zips are MyUI-<version>.zip and MyUI_Test-<version>.zip; InterWoven
-# matches on those names.
+# The zip is MyUI-<version>.zip; InterWoven matches on that name.
 #
 # Checked out with git itself, not actions/checkout: the image has no node.
 # A failed run posts its log's tail on its pull request (for a push to main,
@@ -48,7 +47,7 @@ jobs:
             git log --oneline -1
           } 2>&1 | tee -a /tmp/ci.log
 
-      - name: checks, and both zips built (not uploaded)
+      - name: checks, and the zip built (not uploaded)
         if: github.event.action != 'closed'
         run: tools/ci.sh 2>&1 | tee -a /tmp/ci.log
 

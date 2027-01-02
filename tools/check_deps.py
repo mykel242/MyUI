@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SKIP = {"reference", "design", ".git", ".venv", "shots", "test"}
+SKIP = {"archive", "reference", "design", ".git", ".venv", "shots", "test"}
 FIELD = re.compile(r"^##\s*(Dependencies|RequiredDeps|Dep[A-Za-z0-9]*|OptionalDeps|LoadWith|X-Embeds)\s*:\s*(.*)$",
                    re.I)
 

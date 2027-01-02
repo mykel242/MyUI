@@ -11,7 +11,7 @@
 # CI uses, and published:
 #   vX.Y.Z           a release (Latest);
 #   vX.Y.Z-N-gSHA    a beta: a prerelease, the newest PRERELEASES_KEPT kept.
-# Only MyUI-<version>.zip: MyUI_Test is a dev tool, and one zip per release
+# Only MyUI-<version>.zip: one zip per release
 # keeps addon managers from guessing.
 #
 # GitHub's own per-run token publishes; no token is stored anywhere.
