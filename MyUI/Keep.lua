@@ -166,7 +166,6 @@ local function Build()
     prompt:SetSize(U(S.WIDTH + 60), U(10))
     prompt:SetPoint("TOP", UIParent, "TOP", 0, -U(360))   -- under the toasts
     local h = S.Chrome(prompt, "Edit Mode layout")
-    h.pin:Hide()
     h.close:SetScript("OnClick", function() Keep.Dismiss() end)
     prompt.line1 = ns.Theme.Text(prompt, 11, "textPrimary", "LEFT")
     prompt.line2 = ns.Theme.Text(prompt, 10, "textDim", "LEFT")

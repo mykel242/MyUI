@@ -55,12 +55,21 @@ Keys for peek, the panels (Notifications, Quests, Chat, Who's Online, Map, MyUI 
 to a whisper, name what's under the cursor and the debug report are under
 **Key Bindings → MyUI**.
 
+### Settings
+
+In MyUI home, a feature's switch turns it on or off and its name opens its settings:
+
+- **Show:** Always, Hide in Combat, or Only When Opened.
+- **Size:** Small, Medium or Large.
+- Some have more: which loot gets a card, the party's layout, where the health percent sits.
+
 ### Appearance
 
 The last row of MyUI home opens the Appearance page. A change shows at once.
 
 - **Palette:** Paper (light, the default), Graphite, Nord, Gruvbox, Catppuccin, Solarized.
 - **Font:** Open Sans (the default), Roboto, Inter, Carlito.
+- **Text size**, apart from the size of each panel.
 - **Corners** soft or square, and how solid the **panel background** is.
 
 Panels and cards follow the palette. What is drawn straight on the world, such as health bars,

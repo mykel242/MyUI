@@ -852,13 +852,13 @@ only while MyUI draws its own, and is left when neither bars nor cooldowns are M
 **Summoned panels** (`Summon.lua`, round 005 play: the history "seems stuck open"; the two
 panels "should match better"). The quest list and the history share one surface — SPEC 7's dark
 exception, hairlines top and bottom, a header with a title (the history: its hue filters) and
-**pin** / **×** at the right — and one behaviour: a panel stays until it is closed (2027-01-01;
+**fold** / **×** at the right — and one behaviour: a panel stays until it is closed (2027-01-01;
 it used to leave 1.5 s after the pointer did, or 10 s after opening). Combat puts an unpinned one
-away and brings it back 2 s after the fight, fading in over 0.8 s. Pinned (amber "pinned"), it stays through combat too. What was open
-comes back after `/reload`, pinned or not.
+away and brings it back 2 s after the fight, fading in over 0.8 s. Its Show setting (Settings, below) can keep it through combat, or not bring it back. What was open
+comes back after `/reload`.
 **Folded** (2027-01-01, Mykel: "collapsable versions of these panels"): the dash in a header, or a click on its title
 side, leaves a bar in the panel's place, its name at the left edge and one thing worth knowing at the right;
-pointed at, pin and × stand there instead. The map: the zone for its name ("· mail" when there is some) and the
+pointed at, × stands there instead. The map: the zone for its name ("· mail" when there is some) and the
 coordinates. Quests: what is ready (amber), else the
 quest the arrow follows, else how many. Notifications: how many are new after
 its name, and the latest with its kind's mark, dim once seen. Pointing at Notifications or Quests lists the first eight on
@@ -884,9 +884,16 @@ this exception). Start: Paper, Open Sans, soft, 90%. Chosen on the Appearance pa
 quality's colour too light for a light palette is darkened there until it reads.
 **Scrolling**: a list longer than its panel takes the mouse wheel, and a line one pixel wide down its right edge shows which part is on screen; "+N more" gives it more room if the column has any,
 else turns the page, and at the end goes back to the top. Hiding the whole UI (Alt-Z, a cinematic) is not a close.
-**Each panel has its own size** (2027-01-01): small 0.7, medium 0.85, large 1, three squares in its header with its own lit;
-a click on one picks it, or `/myui size <name> <size>`. All start small. × always closes and
-unpins. The quest list's rows are left-aligned like the history's; its hover card wears the
+**Each panel has its own size** (2027-01-01): small 0.7, medium 0.85, large 1, on its
+settings page or by `/myui size <name> <size>`. All start small. × always closes, and changes no setting.
+**Settings** (2027-01-02, Mykel: "clutter that ought to be in a settings panel"; "pin should be a setting that is more
+explicit"): a header has two buttons, fold and ×. In MyUI home a feature's name opens its page and its switch turns it
+on or off; "Open" beside the switch brings back a closed panel. Every panel has Show (Always: through fights and Escape;
+Hide in Combat: away for a fight, back after; Only When Opened: a fight or a logout puts it away for good) and Size. A
+panel closed by hand stays closed after a reload, whatever its setting. Notifications add which loot gets a card; Party
+and Raid its show and its layout, each drawn, for your role now; Action Bars the pages on other keys; Player, Target and
+Focus the health percent. What only hides a piece of Blizzard's has no page: its name is its switch. Text size is the
+theme's, apart from a panel's. The quest list's rows are left-aligned like the history's; its hover card wears the
 same surface.
 
 **Which chat box, and peek (2026-11-23).** With extras off, Enter opens Blizzard's box. With

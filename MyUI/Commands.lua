@@ -233,7 +233,7 @@ local COMMANDS = {
     { "test",         "the acceptance checklist; test report | reset | <phase>" },
     { "outline",      "diagnostic boxes around every frame, above everything" },
     { "claims",       "who is claiming each frame, and every recent transition" },
-    { "panels",       "the summoned panels: open, pinned, column, rows, where" },
+    { "panels",       "the summoned panels: open, when shown, column, rows, where" },
     { "notify",       "send a card: <hue> [name] [count] | demo | clear | dismiss" },
     { "sources",      "what feeds notifications: thresholds, readings, latches" },
     { "loot",         "which loot gets a card: white | green (and white materials; default) | blue -- white and up is always in the list" },
@@ -1009,8 +1009,8 @@ local HANDLERS = {
             local f = c.frame
             local l, b, w, h
             if f and f.GetRect then l, b, w, h = f:GetRect() end
-            ns.Raw(("  %-9s open %-5s pinned %-5s shown %-5s alpha %s col %s rows %s rect %s"):format(k,
-                tostring(c.open), tostring(c:IsPinned()), tostring(f and f:IsShown()),
+            ns.Raw(("  %-9s open %-5s show %-7s shown %-5s alpha %s col %s rows %s rect %s"):format(k,
+                tostring(c.open), c:ShowMode(), tostring(f and f:IsShown()),
                 tostring(f and f.GetEffectiveAlpha and f:GetEffectiveAlpha()), tostring(c.dock),
                 tostring(c.alloc), l and ("%.0f,%.0f %.0fx%.0f"):format(l, b, w, h) or "none"))
         end

@@ -59,7 +59,7 @@ local run = _G.SlashCmdList["MYUI"]
 local function PutAway()
     for _, key in ipairs({ "quests", "social", "map" }) do
         local c = ns.Summon.all[key]
-        if c then c:SetPinned(false); c:Close("asked") end
+        if c then c:SetShow(nil); c:Close("asked") end
     end
 end
 
@@ -4874,17 +4874,42 @@ do
         mock.advance(ns, Sm.BACK_AFTER + 0.5, 4)
         return not Q.open
     end)())
-    check("pinned, it stays through combat", (function()
+    check("set to show always, it stays through combat", (function()
         Q.Open()
-        Q.summon.header.pin:Click()
+        Q.summon:SetShow("always")
         Sm.driver:Fire("PLAYER_REGEN_DISABLED")
-        return Q.open and Q.summon:IsPinned() and ns.db.pinned.quests == true
-           and Q.summon.header.pin.text:GetText() == "Pinned"
+        return Q.open and Q.summon:Stays() and ns.db.pinned.quests == true
     end)())
     check("  and comes back open after a reload", (function()
         Q.summon.open = false
         Sm.Restore()
         return Q.open == true
+    end)())
+    check("only when opened: a fight puts it away for good, and it does not come back at login", (function()
+        Q.summon:SetShow("asked")
+        Q.Open()
+        Sm.driver:Fire("PLAYER_REGEN_DISABLED")
+        local away = not Q.open
+        Sm.driver:Fire("PLAYER_REGEN_ENABLED")
+        mock.advance(ns, Sm.BACK_AFTER + 0.5, 4)
+        local still = not Q.open
+        Sm.all.chat:Close("asked")      -- put away by an earlier test's fight, and rightly back
+        ns.db.wasOpen = { quests = true }
+        Sm.Restore()
+        local login = not Q.open
+        ns.db.wasOpen = nil
+        return away and still and login
+    end)())
+    check("closed by hand it stays closed after a reload, whatever its setting", (function()
+        Q.summon:SetShow("always")
+        Q.Open()
+        Q.summon.header.close:Click()
+        ns.db.wasOpen = {}
+        Sm.Restore()
+        local closed = not Q.open and Q.summon:Stays()
+        ns.db.wasOpen = nil
+        Q.Open()
+        return closed
     end)())
     -- Alt-Z and cinematics hide UIParent: every panel's OnHide runs while the
     -- panel itself is still shown. They were left up, deaf to key and x.
@@ -4904,21 +4929,17 @@ do
             return still and not c.open and not c.frame:IsShown()
         end)())
     end
-    check("each panel has its own size: three squares in its header, its own lit", (function()
-        local c = Sm.all.features
+    check("each panel has its own size", (function()
         local start, k = Sm.SizeOf("features")
-        local picks = c.header.size.picks
-        local function Lit()
-            local t = {}
-            for i, p in ipairs(picks) do if p.on then t[#t + 1] = i end end
-            return table.concat(t, ",")
-        end
-        local first = Lit()
-        picks[3]:Click()
-        local second, lit = Sm.SizeOf("features"), Lit()
-        picks[1]:Click()
-        return start == "small" and k == 0.7 and first == "1" and second == "large" and lit == "3" and Sm.SizeOf("features") == "small"
+        Sm.SetSize("features", "large")
+        local second = Sm.SizeOf("features")
+        Sm.SetSize("features", "small")
+        return start == "small" and k == 0.7 and second == "large" and Sm.SizeOf("features") == "small"
            and Sm.SizeOf("chat") == "small", second
+    end)())
+    check("a header has two buttons, fold and close", (function()
+        local h = Sm.all.features.header
+        return h.fold and h.close and not h.pin and not h.size
     end)())
     check("  by command too, and a wrong word changes nothing", (function()
         run("size quests lrg")
@@ -4946,7 +4967,7 @@ do
         local was = ns.db.extras
         ns.db.extras = true
         ns.Center.Close()
-        ns.Features.Click("toasts")
+        ns.Features.Show("toasts")
         local open = ns.Center.IsOpen()
         ns.Center.Close()
         ns.db.extras = was
@@ -4959,9 +4980,12 @@ do
         c.frame.scripts.OnHide(c.frame)
         return not c.open and ns.Social.open == false
     end)())
-    check("close always closes, and unpins", (function()
+    check("close always closes, and leaves the setting alone", (function()
+        local was = Q.summon:ShowMode()
         Q.summon.header.close:Click()
-        return not Q.open and not Q.summon:IsPinned() and ns.db.pinned.quests == nil
+        local same = not Q.open and Q.summon:ShowMode() == was
+        Q.summon:SetShow(nil)
+        return same
     end)())
     check("the toast sources leave quest rows to the tracker while it is on", (function()
         Feed.Clear()
@@ -5356,35 +5380,35 @@ do
         ns.Log.db.seen = ns.Log.Now() + 1
         Sm.PaintBar(c)
         check("nothing new: its bar names the latest, dim", c.bar.says:GetText() == "One", c.bar.says:GetText())
-        check("  its buttons come with the pointer", not c.bar.close:IsShown() and not c.bar.pin:IsShown() and (function()
+        check("  its buttons come with the pointer", not c.bar.close:IsShown() and (function()
             c.bar.scripts.OnEnter(c.bar)
-            local there = c.bar.close:IsShown() and c.bar.pin:IsShown()
+            local there = c.bar.close:IsShown()
             c.bar.__over = true
             c.bar.scripts.OnLeave(c.bar)
             there = there and c.bar.close:IsShown()
             c.bar.__over = false
             c.bar.close.scripts.OnLeave(c.bar.close)
-            return there and not c.bar.close:IsShown() and not c.bar.pin:IsShown()
+            return there and not c.bar.close:IsShown()
         end)())
-        c:SetPinned(true)
-        check("  a pin is no exception, and what it says steps aside for them", not c.bar.pin:IsShown() and c.bar.says:IsShown()
+        c:SetShow("always")
+        check("  one that always shows is no exception, and what it says steps aside for it", c.bar.says:IsShown()
               and (function()
                   c.bar.Buttons(true)
                   local aside = not c.bar.says:IsShown() and not c.bar.mark:IsShown()
                   c.bar.Buttons(false)
                   return aside and c.bar.mark:IsShown()
               end)())
-        c:SetPinned(false)
+        c:SetShow(nil)
         ns.Social.Open()
         Sm.all.social:Fold()
-        local function X(b) return select(4, b.says:GetPoint(1)), select(4, b.pin:GetPoint(1)) end
+        local function X(b) return select(4, b.says:GetPoint(1)), select(4, b.close:GetPoint(1)) end
         local x1, p1 = X(c.bar)
         local x2, p2 = X(Sm.all.social.bar)
         check("  the same columns on every bar", x1 == x2 and p1 == p2 and x1 == -Scale.U(Sm.PAD))
         ns.Switches.Set("social", false)
         check("a folded panel's feature turned off takes its bar away", not Sm.all.social.open and not Sm.all.social.bar:IsShown())
         ns.Switches.Set("social", true)
-        Sm.all.social:SetPinned(false)
+        Sm.all.social:SetShow(nil)
         Sm.all.social:Close("asked")
         c:Close("asked")
         NoHome()
@@ -5443,7 +5467,7 @@ do
         -- Home, through a fight.
         Home()
         local home = Sm.all.features
-        home:SetPinned(false)
+        home:SetShow(nil)
         ns.Features.Open()
         Sm.driver:Fire("PLAYER_REGEN_DISABLED")
         check("home folds for a fight and stays on the screen", home.open and home.folded and home.bar:IsShown())
@@ -5451,7 +5475,10 @@ do
         mock.advance(ns, 3, 12)
         check("  and opens again after it", home.open and not home.folded and ns.Features.IsOpen())
         home:Close("button")
-        check("  its x folds it", home.open and home.folded and not home.bar.close:IsShown())
+        check("  its x folds it, and its bar has no x: what it says stays", home.open and home.folded and (function()
+            home.bar.Buttons(true)
+            return not home.bar.close:IsShown() and home.bar.says:IsShown()
+        end)())
         NoHome()
         _G.UIParent.__h = was
     end
@@ -6092,23 +6119,31 @@ do
 
     -- The page in MyUI home.
     F.Open()
-    F.panel.appearance:Click()
-    local look = F.panel.look
+    F.panel.own[1]:Click()
+    local look = F.panel.pages.appearance
     local function Chip(key)
         for _, b in ipairs(look.chips) do if b.key == key then return b end end
     end
-    check("home's last row turns to the Appearance page", look:IsShown() and not F.panel.rows[1]:IsShown()
-          and F.panel.__header.title:GetText() == "Appearance" and #look.chips == 15)
+    check("a row in home turns to the Appearance page", look:IsShown() and not F.panel.rows[1]:IsShown()
+          and F.panel.__header.title:GetText() == "Appearance" and #look.chips == 18)
     Chip("gruvbox"):Click()
     check("  a click there chooses, and shows which", T.Chosen("palette").key == "gruvbox" and Chip("gruvbox").on
           and not Chip("paper").on and Is(Chip("gruvbox").text.__textColor, "onAccent"))
     look.back:Click()
     check("  and back to the rows, which say the palette", F.panel.rows[1]:IsShown() and not look:IsShown()
-          and F.panel.appearance.state:GetText():find("Gruvbox", 1, true) ~= nil)
-    F.panel.appearance:Click()
+          and F.panel.own[1].state:GetText():find("Gruvbox", 1, true) ~= nil)
+    F.panel.own[1]:Click()
     F.Close()
     F.Open()
     check("  folded and opened again, it is home", not look:IsShown() and F.panel.rows[1]:IsShown())
+    check("text has its own size, apart from its panel's", (function()
+        local function Height() return Last(text, "SetFont")[2] end
+        local was = Height()
+        T.Set("text", "large")
+        local big = Height()
+        T.Set("text", "medium")
+        return near(big / was, 1.12) and near(Height(), was)
+    end)())
     F.Close()
     PutAway()
     T.Set("palette", "paper")
@@ -6145,7 +6180,7 @@ do
     check("  one row per switch, every one on", #F.panel.rows == #S.LIST and (function()
         for _, r in ipairs(F.panel.rows) do
             local c = F.PANELS[r.switch.key] and ns.Summon.all[F.PANELS[r.switch.key]]
-            if r.state:GetText() ~= (r.switch.tucks and "Hidden" or c and not c.open and "Closed" or "On") then return false end
+            if not r.toggle.on or r.state:GetText() ~= (r.switch.tucks and "Hidden" or c and not c.open and "Open" or "") then return false end
         end
         return true
     end)())
@@ -6165,16 +6200,16 @@ do
         if r.switch.key == "quests" then quests = r end
         if r.switch.key == "bars" then bars = r end
     end
-    if F.Closed("quests") then quests:Click() end
-    quests:Click()
-    check("a click flips one: off is Blizzard's", S.On("quests") == false and quests.state:GetText() == "Off")
+    if F.Closed("quests") then quests.word:Click() end
+    quests.toggle:Click()
+    check("its switch flips one: off is Blizzard's", S.On("quests") == false and not quests.toggle.on and quests.state:GetText() == "")
     check("  and one that applies at once waits for nothing", F.WaitingCount() == 0)
-    bars:Click()
+    bars.toggle:Click()
     check("one that applies on /reload says so", S.On("bars") == false and F.Waiting("bars")
-          and bars.state:GetText():find("Reload", 1, true) ~= nil
+          and bars.state:GetText() == "Reload"
           and F.panel.__header.title:GetText():find("1 to reload", 1, true) ~= nil
           and F.panel.note:GetText() == "1 change waits. Type /reload to apply.", F.panel.note:GetText())
-    bars:Click()
+    bars.toggle:Click()
     check("  and flipping it back waits for nothing", not F.Waiting("bars") and F.WaitingCount() == 0)
     S.Set("quests", true)
     PutAway()
@@ -6188,7 +6223,7 @@ do
         F.driver:Fire("UPDATE_BINDINGS")
         local some = F.panel.note:GetText()
         _G.GetBindingKey = was
-        return none == "No Peek key. Set one in Keybindings, under MyUI." and some == "Peek: Alt-Z  \194\183  Map: N", none .. " | " .. some
+        return none == "No Peek key yet. Set one in Keybindings." and some == "Peek: Alt-Z  \194\183  Map: N", none .. " | " .. some
     end)())
     check("names read alike: each panel, its bar and its row say the same, every noun a capital", (function()
         for key, pk in pairs(F.PANELS) do
@@ -6204,6 +6239,80 @@ do
         end
         return ns.Title("who's online") == "Who's Online"
     end)())
+    -- Each feature's settings, a page of home.
+    do
+        local function Row(key) for _, r in ipairs(F.panel.rows) do if r.switch.key == key then return r end end end
+        local function Chip(key, label)
+            for _, b in ipairs(F.panel.pages[F.page].chips) do
+                if b.key == key and (not label or b.setting.label == label) then return b end
+            end
+        end
+        F.Open()
+        Row("quests"):Click()
+        local page = F.panel.pages.quests
+        check("a feature's name opens its settings", page:IsShown() and not Row("quests"):IsShown()
+              and F.panel.__header.title:GetText() == "Quests" and #page.chips == 6)
+        Chip("always"):Click()
+        local always = ns.Summon.ShowMode("quests")
+        Chip("asked"):Click()
+        check("  when it shows: always, hide in combat, only when opened", always == "always"
+              and ns.Summon.ShowMode("quests") == "asked" and Chip("asked").on and not Chip("always").on)
+        local was = ns.Summon.SizeOf("quests")
+        Chip("large"):Click()
+        check("  how big it is", ns.Summon.SizeOf("quests") == "large" and Chip("large").on)
+        ns.Summon.SetSize("quests", was)
+        page.toggle:Click()
+        check("  and its switch, which says what off means", not S.On("quests") and not page.toggle.on
+              and F.panel.note:GetText():find("^Off%.") ~= nil)
+        page.toggle:Click()
+        ns.Summon.SetShow("quests", nil)
+        page.back:Click()
+        check("  back to the rows", not page:IsShown() and Row("quests"):IsShown() and F.page == nil)
+
+        Row("toasts"):Click()
+        local least = ns.Sources.Setting("lootQuality")
+        Chip("blue"):Click()
+        check("which loot gets a card", ns.Sources.Setting("lootQuality") == 3 and Chip("blue").on)
+        ns.Sources.SetLoot(ns.Sources.LOOT_NAMES[least])
+        F.Turn("group")
+        local look, mode = ns.Clear.GroupLook(), ns.Clear.GroupMode()
+        Chip("boxes"):Click()
+        Chip("always"):Click()
+        check("the party's layout is chosen by its drawing, and when it shows", ns.Clear.GroupLook() == "boxes"
+              and ns.Clear.GroupMode() == "always" and #Chip("boxes").drawn == 5 and #Chip("list").drawn == 3
+              and F.panel.note:GetText():find("For your role now", 1, true) ~= nil)
+        ns.Clear.SetGroupLook(look) ns.Clear.SetGroupMode(mode)
+        if ns.Group.Apply then ns.Group.Apply() end
+        F.Turn("unitframes")
+        Chip("pill"):Click()
+        check("where the health percent sits", ns.Frames.PctStyle() == "pill")
+        ns.Frames.SetPctStyle("above")
+        F.Turn("bars")
+        Chip("swap"):Click()
+        check("the action bar's other pages", ns.Actions.Style() == "swap")
+        ns.Actions.SetStyle("mini")
+        F.Turn(nil)
+        F.panel.own[2]:Click()
+        check("home's own: it has no \"only when opened\"", F.page == "home" and #F.panel.pages.home.chips == 5)
+        F.Turn(nil)
+        local buffs = Row("buffs")
+        buffs:Click()
+        check("a feature with nothing to set: its name is its switch", F.page == nil and not S.On("buffs")
+              and buffs.state:GetText() == "Shown")
+        buffs:Click()
+        check("every page opens, and every setting has one choice lit", (function()
+            for key in pairs(F.settings) do
+                F.Turn(key)
+                local lit = {}
+                for _, b in ipairs(F.panel.pages[key].chips) do lit[b.setting] = (lit[b.setting] or 0) + (b.on and 1 or 0) end
+                for st, n in pairs(lit) do if n ~= 1 then return false, key .. " " .. st.label .. " " .. n end end
+            end
+            F.Turn(nil)
+            return true
+        end)())
+        ns.db.pinned.quests = nil
+        PutAway()
+    end
     Home()
     F.Close()
     check("  and it folds: home does not close", not F.IsOpen() and F.summon.open and F.summon.bar:IsShown())
@@ -6220,12 +6329,12 @@ do
             for _, n in ipairs(_G.UISpecialFrames or {}) do if n == "MyUIFeatures" then return true end end
             return false
         end
-        local was = c:IsPinned()
-        c:SetPinned(false)
+        local was = c:ShowMode()
+        c:SetShow(nil)
         check("unpinned, Escape closes the panel", listed())
-        c:SetPinned(true)
+        c:SetShow("always")
         check("  pinned, Escape leaves it", not listed())
-        c:SetPinned(was)
+        c:SetShow(was)
     end
 
     -- Charon play: Blizzard's minimap and quest tracker, given back, were

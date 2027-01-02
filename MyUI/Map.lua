@@ -244,7 +244,7 @@ function Map.Where()
     return zone, nil
 end
 
-Map.HEADER_RIGHT = ns.Summon.HEADER_RIGHT   -- the size, pin and close, and the gaps
+Map.HEADER_RIGHT = ns.Summon.HEADER_RIGHT   -- fold and close, and the gaps
 
 local function Size()
     return U(Map.WIDTH - 2 * ns.Summon.PAD)
@@ -260,7 +260,7 @@ function Map.Build()
     panel:SetPoint(d.point, UIParent, d.point, U(d.x), U(d.y))
     local header = S.Chrome(panel, "Map")
     panel.where = ns.Theme.Text(panel, 10, "textDim", "RIGHT")
-    panel.where:SetPoint("RIGHT", header.size, "LEFT", -U(6), 0)
+    panel.where:SetPoint("RIGHT", header.fold, "LEFT", -U(6), 0)
     panel.area = CreateFrame("Frame", nil, panel)
     panel.area:SetSize(Size(), Size())
     panel.area:SetPoint("TOP", panel, "TOP", 0, -S.Top(false))

@@ -23,7 +23,7 @@ local U = function(v) return Scale.U(v) end
 local Theme = {}
 ns.Theme = Theme
 
-Theme.DEFAULT = { palette = "paper", font = "opensans", corners = "soft", background = 90 }
+Theme.DEFAULT = { palette = "paper", font = "opensans", text = "medium", corners = "soft", background = 90 }
 
 -- ---------------------------------------------------------------------------
 -- Palettes
@@ -90,6 +90,9 @@ local ELSEWHERE = {
     korean = "Fonts\\2002.TTF", simplifiedchinese = "Fonts\\ARKai_T.ttf", traditionalchinese = "Fonts\\blei00d.TTF",
 }
 
+-- Of the text on panels; a panel's own size scales all of it.
+Theme.TEXTS = { { key = "small", label = "Small", k = 0.9 }, { key = "medium", label = "Medium", k = 1 },
+                { key = "large", label = "Large", k = 1.12 } }
 Theme.CORNERS = { { key = "soft", label = "Soft" }, { key = "square", label = "Square" } }
 Theme.BACKGROUNDS = { { key = 75, label = "75%" }, { key = 90, label = "90%" }, { key = 100, label = "100%" } }
 
@@ -97,6 +100,7 @@ Theme.BACKGROUNDS = { { key = 75, label = "75%" }, { key = 90, label = "90%" }, 
 Theme.CHOICES = {
     { key = "palette", label = "Palette", list = Theme.PALETTES, across = 3 },
     { key = "font", label = "Font", list = Theme.FONTS, across = 2 },
+    { key = "text", label = "Text Size", list = Theme.TEXTS, across = 3 },
     { key = "corners", label = "Corners", list = Theme.CORNERS, across = 2 },
     { key = "background", label = "Panel Background", list = Theme.BACKGROUNDS, across = 3 },
 }
@@ -105,7 +109,7 @@ local function Find(list, key)
     for _, e in ipairs(list) do if e.key == key then return e end end
 end
 
---- The entry chosen for "palette", "font", "corners" or "background".
+--- The entry chosen for "palette", "font", "text", "corners" or "background".
 function Theme.Chosen(what)
     for _, c in ipairs(Theme.CHOICES) do
         if c.key == what then
@@ -254,7 +258,7 @@ end
 local texts = {}
 
 local function Dress(fs)
-    Theme.SetFont(fs, U(fs.__size), "", fs.__bold)
+    Theme.SetFont(fs, U(fs.__size * Theme.Chosen("text").k), "", fs.__bold)
     fs:SetShadowOffset(0, 0)
 end
 
@@ -266,6 +270,7 @@ function Theme.Text(parent, size, name, justify)
     Dress(fs)
     Theme.Ink(fs, name)
     fs:SetJustifyH(justify)
+    fs:SetWordWrap(false)      -- cut with dots; the few that wrap say so
     texts[#texts + 1] = fs
     return fs
 end
@@ -353,9 +358,9 @@ end
 function Theme.Apply(what)
     local list = {}
     for obj, p in pairs(painted) do list[#list + 1] = { obj, p[1], p[2], p[3] } end
-    if what == nil or what == "font" then
+    if what == nil or what == "font" or what == "text" then
         for _, fs in ipairs(texts) do Dress(fs) end
-        if ns.Frames and ns.Frames.RestyleText then ns.Frames.RestyleText() end
+        if what ~= "text" and ns.Frames and ns.Frames.RestyleText then ns.Frames.RestyleText() end
     end
     for _, p in ipairs(list) do p[2](p[1], p[3], p[4]) end
     -- Another font is another width: names are cut, and lists counted, anew.

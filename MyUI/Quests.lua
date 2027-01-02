@@ -323,7 +323,7 @@ end
 -- going-away: by itself once you are done with it, unless pinned.
 Quests.ROW      = ns.Summon.ROW_H + 4   -- title, a gap, the bar, a gap
 Quests.DETAIL   = 18     -- one objective line
-Quests.STATUS_W = 64
+Quests.STATUS_W = 72
 Quests.BAR_H    = 2
 Quests.MAX_QUESTS = 8
 Quests.MAX_ALL_ROWS = 30 -- the whole list, opened
@@ -427,7 +427,6 @@ end
 local function SetMouse(on)
     local h = frame and frame.__header
     if h then
-        h.pin:EnableMouse(on)
         h.close:EnableMouse(on)
     end
     for _, r in ipairs(rows) do r:EnableMouse(on and r.line ~= nil) end
@@ -605,7 +604,7 @@ function Quests.PaintScenario()
         local r = srows[i]
         if not r then
             r = Row()
-            r.status:SetWidth(U(84))
+            r.status:SetWidth(U(92))
             srows[i] = r
         end
         r:ClearAllPoints()
@@ -613,7 +612,7 @@ function Quests.PaintScenario()
         r.text:ClearAllPoints()
         r.text:SetPoint("TOPLEFT", r, "TOPLEFT", U(indent), -U(3))
         -- As much room as the status leaves.
-        if status ~= "" then r.text:SetPoint("TOPRIGHT", r.status, "TOPRIGHT", -U(8 + 7.5 * #status), 0)
+        if status ~= "" then r.text:SetPoint("TOPRIGHT", r.status, "TOPRIGHT", -U(8 + 8 * #status), 0)
         else r.text:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, -U(3)) end
         r.text:SetText(text)
         r.status:SetText(status)
@@ -892,7 +891,7 @@ function Quests.Click(questID, button)
         if InCombatLockdown() then return "combat" end
         if type(_G.QuestMapFrame_OpenToQuestDetails) == "function" then
             pcall(_G.QuestMapFrame_OpenToQuestDetails, questID)
-            if not (Quests.summon and Quests.summon:IsPinned()) then Quests.Close() end
+            if not (Quests.summon and Quests.summon:Stays()) then Quests.Close() end
             return "map"
         end
         return nil

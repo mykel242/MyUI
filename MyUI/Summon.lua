@@ -4,12 +4,12 @@
 -- history "should match better". This is what both summoned panels share:
 --
 --   * ONE SURFACE. The theme's (Theme.lua: palette, corners, background),
---     a header row with a title on the left and PIN and CLOSE on the right.
+--     a header row with a title on the left and FOLD and CLOSE on the right.
 --   * ONE BEHAVIOUR. A summoned panel stays until you close it: its key,
 --     its x, or Escape for those that take it. It used to leave by itself
 --     1.5 s after the pointer did (Mykel, 2027-01-01: "panels I toggle but
 --     forget to pin disappear too quick"). A fight puts it away and brings
---     it back after. Pinned, it stays through combat and across /reload.
+--     it back after. Whether it does is a setting (Summon.ShowMode).
 
 local ADDON, ns = ...
 
@@ -25,7 +25,7 @@ ns.Summon = Summon
 -- else, in SPEC units:
 --
 --   width     WIDTH, every panel
---   header    HEADER_H: title left, pin and close right
+--   header    HEADER_H: title left, fold and close right
 --   filters   FILTER_H: hue squares with counts, equal columns
 --   rows      ROW_H a line (a panel may use whole multiples of it)
 --   footer    FOOTER_H: the panel's action left, "+N more" / "fewer" right
@@ -55,13 +55,33 @@ Summon.BOTTOM_RESERVE = 230
 -- Blizzard's menu and bags, should they come up.
 Summon.BOTTOM_OTHER = 100
 
--- The header's buttons and their gaps, from the right edge.
-Summon.HEADER_RIGHT = 142
+-- The header's buttons (fold, close) and their gaps, from the right edge.
+Summon.HEADER_RIGHT = 52
 
+-- When a panel shows: a setting, in words (Mykel, 2027-01-02: "pin should be a
+-- setting that is more explicit ... always show, hide in combat - etc").
+--   always   it stays, through fights and Escape
+--   combat   a fight puts it away, and it comes back after
+--   asked    a fight puts it away for good, and so does logging out
+-- Kept where the pins were: always is the `true` a pin was, so a build from
+-- before reads it. Nothing stored: combat, and never chosen.
 local function DB()
     if not ns.db then return {} end
     ns.db.pinned = ns.db.pinned or {}
     return ns.db.pinned
+end
+
+function Summon.ShowMode(key)
+    local v = DB()[key]
+    return v == true and "always" or v == "asked" and v or "combat"
+end
+
+--- mode: "always", "combat", "asked"; nil for never chosen.
+function Summon.SetShow(key, mode)
+    if mode == "always" then DB()[key] = true else DB()[key] = mode end
+    local c = Summon.all[key]
+    if c then Summon.SyncEscape(c) end
+    return Summon.ShowMode(key)
 end
 
 local function Hairline(parent, colorName)
@@ -129,44 +149,7 @@ local function FoldButton(parent)
     return b
 end
 
-local function PinButton(parent)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetSize(U(50), U(16))
-    b.text = ns.Theme.Text(b, 10, "textDim", "RIGHT")
-    b.text:SetAllPoints()
-    return b
-end
-
---- Small, medium, large: a square of each on one baseline, the panel's own
--- lit (Mykel, 2027-01-01, of the letter: "we need a better way to show L, M,
--- S"). Each is its own button.
-Summon.SIZE_SQUARES = { 4, 6, 8 }
-Summon.SIZE_PICK_W  = 12
-
-local function SizeButton(parent)
-    local b = CreateFrame("Frame", nil, parent)
-    b:SetSize(U(Summon.SIZE_PICK_W * #Summon.SIZE_SQUARES), U(16))
-    b.picks = {}
-    for i, side in ipairs(Summon.SIZE_SQUARES) do
-        local p = CreateFrame("Button", nil, b)
-        p:SetSize(U(Summon.SIZE_PICK_W), U(16))
-        p:SetPoint("LEFT", b, "LEFT", U(Summon.SIZE_PICK_W * (i - 1)), 0)
-        p.square = p:CreateTexture(nil, "OVERLAY")
-        p.square:SetSize(U(side), U(side))
-        p.square:SetPoint("BOTTOM", p, "BOTTOM", 0, U(4))
-        function p.Paint(over)
-            ns.Theme.Fill(p.square, p.on and "accent" or over and "textPrimary" or "fillDim")
-        end
-        p:SetScript("OnEnter", function() p.Paint(true) end)
-        p:SetScript("OnLeave", function() p.Paint(false) end)
-        p.Paint(false)
-        b.picks[i] = p
-    end
-    b:Hide()      -- until Attach gives it something to do
-    return b
-end
-
---- Surface plus header: a title at the left, pin and close at the right,
+--- Surface plus header: a title at the left, fold and close at the right,
 -- Returns the header's parts.
 function Summon.Chrome(frame, title)
     Summon.Surface(frame)
@@ -178,11 +161,7 @@ function Summon.Chrome(frame, title)
     h.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -U(Summon.PAD - 2), -U(6))
     h.fold = FoldButton(frame)
     h.fold:SetPoint("RIGHT", h.close, "LEFT", -U(6), 0)
-    h.fold:Hide()      -- until Attach, like the size
-    h.pin = PinButton(frame)
-    h.pin:SetPoint("RIGHT", h.fold, "LEFT", -U(6), 0)
-    h.size = SizeButton(frame)
-    h.size:SetPoint("RIGHT", h.pin, "LEFT", -U(2), 0)
+    h.fold:Hide()      -- until Attach gives it something to do
     -- The title's side of the header folds the panel too.
     h.strip = CreateFrame("Button", nil, frame)
     h.strip:SetPoint("TOPLEFT")
@@ -500,8 +479,7 @@ end
 -- panel open or closed.
 function Summon.Mouse(frame, on)
     local h = frame.__header
-    if h then h.pin:EnableMouse(on); h.close:EnableMouse(on)
-        for _, p in ipairs(h.size.picks) do p:EnableMouse(on) end
+    if h then h.close:EnableMouse(on)
         h.fold:EnableMouse(on); h.strip:EnableMouse(on) end
     for _, c in ipairs(frame.__chips or {}) do c:EnableMouse(on) end
     local f = frame.__footer
@@ -539,17 +517,13 @@ end
 
 --- Draw a panel at its size.
 function Summon.Resize(c)
-    local size, k = Summon.SizeOf(c.key)
+    local _, k = Summon.SizeOf(c.key)
     c.k = k
     c.frame:SetScale(k)   -- lint:allow R3 a constant from Summon.SIZES, never a unit value
     for _, line in ipairs(c.frame.__lines or {}) do line:SetHeight(Scale.Hairline() / k) end
     if c.bar then
         c.bar:SetScale(k)   -- lint:allow R3 a constant from Summon.SIZES, never a unit value
         for _, line in ipairs(c.bar.__lines or {}) do line:SetHeight(Scale.Hairline() / k) end
-    end
-    for i, p in ipairs(c.header and c.header.size and c.header.size.picks or {}) do
-        p.on = Summon.SIZE_ORDER[i] == size
-        p.Paint(false)
     end
     Summon.PaintScroll(c)
 end
@@ -558,7 +532,7 @@ end
 -- size's name, or nil for an unknown panel or word.
 function Summon.SetSize(key, word)
     local c = Summon.all[key]
-    if not c then return nil end
+    if not (c or ns.Places and ns.Places.BY_KEY[key]) then return nil end
     local size = word and Summon.SIZE_WORDS[word]
     if word and not size then return nil end
     if not size then
@@ -571,6 +545,7 @@ function Summon.SetSize(key, word)
         ns.db.panelSize = ns.db.panelSize or {}
         ns.db.panelSize[key] = size
     end
+    if not c then return size end      -- its feature is off: for when it is on
     Summon.Resize(c)
     Summon.Home(c)
     Summon.Layout()
@@ -921,11 +896,10 @@ local function BuildBar(c)
     bar.mark:Hide()
     bar.close = CloseButton(bar)
     bar.close:SetPoint("RIGHT", bar, "RIGHT", -U(Summon.PAD - 2), 0)
-    bar.pin = PinButton(bar)
-    bar.pin:SetPoint("RIGHT", bar.close, "LEFT", -U(6), 0)
+    -- Home has no close: what it says stays.
     function bar.Buttons(over)
-        if over and not c.home then bar.close:Show() else bar.close:Hide() end
-        if over then bar.pin:Show() else bar.pin:Hide() end
+        over = over and not c.home
+        if over then bar.close:Show() else bar.close:Hide() end
         if over then bar.says:Hide() else bar.says:Show() end
         if bar.kind and not over then bar.mark:Show() else bar.mark:Hide() end
     end
@@ -940,14 +914,9 @@ local function BuildBar(c)
     bar:SetScript("OnLeave", Leave)
     bar:SetScript("OnHide", function() bar.Buttons(false); Summon.HideCard(c) end)
     bar.close:HookScript("OnLeave", Leave)
-    bar.pin:HookScript("OnLeave", Leave)
     ns.Theme.Hover(bar, 0, ns.Theme.RADIUS)
     bar:SetScript("OnClick", function() c:Unfold() end)
-    bar.pin:SetScript("OnClick", function() c:SetPinned(not c:IsPinned()) end)
-    bar.close:SetScript("OnClick", function()
-        c:SetPinned(false)
-        c:Close("button")
-    end)
+    bar.close:SetScript("OnClick", function() c:Close("button") end)
     bar.Buttons(false)
     bar:Hide()
     c.bar = bar
@@ -1202,7 +1171,7 @@ function Summon.Attach(spec)
                 -- Its alpha is the reveal engine's, under this name.
                 entry = spec.entry }
     -- Panels that asked to close on Escape (they put themselves in
-    -- UISpecialFrames before attaching); a pin takes them out (SyncEscape).
+    -- UISpecialFrames before attaching); one that always shows is taken out (SyncEscape).
     do
         local name = spec.frame and spec.frame.GetName and spec.frame:GetName()
         for _, n in ipairs(type(_G.UISpecialFrames) == "table" and _G.UISpecialFrames or {}) do
@@ -1212,18 +1181,10 @@ function Summon.Attach(spec)
     Summon.all[spec.key] = c
     Summon.Resize(c)
 
-    function c:IsPinned() return DB()[self.key] == true end
-
-    function c:PaintPin()
-        local pin = self.header and self.header.pin
-        if not pin then return end
-        local on = self:IsPinned()
-        for _, p in ipairs({ pin, self.bar and self.bar.pin }) do
-            p.text:SetText(on and "Pinned" or "Pin")
-            ns.Theme.Ink(p.text, on and "accent" or "textDim")
-        end
-        if self.bar then self.bar.Buttons(self.bar:IsMouseOver()) end
-    end
+    function c:ShowMode() return Summon.ShowMode(self.key) end
+    function c:SetShow(mode) return Summon.SetShow(self.key, mode) end
+    --- Does it stay, whatever happens round it?
+    function c:Stays() return self:ShowMode() == "always" end
 
     --- keep: it comes back by itself, folded if it was. Asked for, a panel
     -- is always the whole of it.
@@ -1236,7 +1197,6 @@ function Summon.Attach(spec)
             self.open, self.folded, self.resume = true, true, nil
             if not self.bar then BuildBar(self) end
             self.bar:Show()
-            self:PaintPin()
             Summon.Layout()
             return true
         end
@@ -1244,7 +1204,6 @@ function Summon.Attach(spec)
         if self.show() == false then return false end
         self.open, self.resume = true, nil
         if not keep then KeepFold(self, false) end
-        self:PaintPin()
         Summon.Layout()
         return true
     end
@@ -1259,7 +1218,6 @@ function Summon.Attach(spec)
         self.hide()
         if not self.bar then BuildBar(self) end
         self.bar:Show()
-        self:PaintPin()
         Summon.Layout()
         return true
     end
@@ -1271,7 +1229,6 @@ function Summon.Attach(spec)
         if not passing then KeepFold(self, false) end
         self.resume = nil
         self.bar:Hide()
-        self:PaintPin()
         Summon.Layout()
         return true
     end
@@ -1281,7 +1238,7 @@ function Summon.Attach(spec)
         self.closedBy = why
         if self.home then return self:Fold() end
         self.open = false
-        self.resume = why == "combat" or nil
+        self.resume = why == "combat" and self:ShowMode() ~= "asked" or nil
         Summon.ScrollOff(self)
         if self.folded then self.bar:Hide() else self.hide() end
         Summon.Home(self)
@@ -1289,34 +1246,19 @@ function Summon.Attach(spec)
         return true
     end
 
-    function c:SetPinned(on)
-        DB()[self.key] = on and true or nil
-        self:PaintPin()
-        Summon.SyncEscape(self)
-        return self:IsPinned()
-    end
-
     --- Its feature was just switched on: up, and there to stay. 2027-01-01
     -- (Mykel): "it is on but not showing" -- a list that only comes on a key
     -- nobody has set is not on.
     function c:Present()
-        self:SetPinned(true)
+        if DB()[self.key] == nil then self:SetShow("always") end
         return self:Open()
     end
 
     if c.header then
-        c.header.pin:SetScript("OnClick", function() c:SetPinned(not c:IsPinned()) end)
         c.header.fold:Show()
         c.header.fold:SetScript("OnClick", function() c:Fold() end)
         c.header.strip:SetScript("OnClick", function() c:Fold() end)
-        c.header.size:Show()
-        for i, p in ipairs(c.header.size.picks) do
-            p:SetScript("OnClick", function() Summon.SetSize(c.key, Summon.SIZE_ORDER[i]) end)
-        end
-        c.header.close:SetScript("OnClick", function()
-            c:SetPinned(false)
-            c:Close("button")
-        end)
+        c.header.close:SetScript("OnClick", function() c:Close("button") end)
     end
     -- Hidden by something else. Escape hides the frame itself: that is a
     -- close like any other. But OnHide also runs when a PARENT hides (Alt-Z,
@@ -1325,12 +1267,11 @@ function Summon.Attach(spec)
     c.frame:HookScript("OnHide", function(f)
         if c.open and not c.folded and not f:IsShown() then c:Close("hidden") end
     end)
-    c:PaintPin()
     Summon.SyncEscape(c)
     return c
 end
 
---- Escape closes a panel only while it is not pinned. Charon: the pinned
+--- Escape closes a panel only if it is not to stay. Charon: the pinned
 -- panels on the left kept vanishing -- the three in UISpecialFrames (the
 -- history, the debug log, the features), which Escape hides whatever
 -- else it is closing, such as the spellbook. The right column's panels
@@ -1341,18 +1282,18 @@ function Summon.SyncEscape(c)
     if type(list) ~= "table" or type(name) ~= "string" then return end
     local at
     for i, n in ipairs(list) do if n == name then at = i end end
-    if c:IsPinned() then
+    if c:Stays() then
         if at then table.remove(list, at) end
     elseif not at and c.escapes then
         list[#list + 1] = name
     end
 end
 
---- Combat puts away every summoned panel that is not pinned.
+--- Combat puts away every summoned panel that is not to stay.
 function Summon.OnCombat()
     Summon.turn = (Summon.turn or 0) + 1      -- nothing comes back mid-fight
     for _, c in pairs(Summon.all) do
-        if c.open and not c:IsPinned() then
+        if c.open and not c:Stays() then
             if not c.home then c:Close("combat")
             elseif not c.folded then
                 c:Fold(true)
@@ -1414,9 +1355,14 @@ end
 -- with every panel closed left an empty screen (Mykel, 2027-01-01).
 function Summon.Restore()
     local opened = {}
-    local was = ns.db and ns.db.wasOpen or {}
+    -- What was up as you left. Closed by hand stays closed, whatever its
+    -- setting; with no record of it, the ones that always show.
+    local was = ns.db and ns.db.wasOpen
     for key, c in pairs(Summon.all) do
-        if (c.home or DB()[key] == true or was[key] == true) and not c.open then
+        local mode = c:ShowMode()
+        local back = mode == "always"
+        if was then back = was[key] == true and mode ~= "asked" end
+        if (c.home or back) and not c.open then
             local ok, err = pcall(c.Open, c, true)
             opened[#opened + 1] = key .. (ok and "" or (" failed: " .. tostring(err)))
         end
@@ -1425,7 +1371,7 @@ function Summon.Restore()
     if ns.Dev then ns.Dev.Add("layout", "panels back: " .. table.concat(opened, ", ")) end
 end
 
---- What is open as the UI goes away comes back with it, pinned or not --
+--- What is open as the UI goes away comes back with it --
 -- what a fight has put away included.
 function Summon.Remember()
     if not ns.db then return end

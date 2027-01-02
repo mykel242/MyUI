@@ -176,10 +176,10 @@ if case == "new" or case == "old" then
     end
     local Sm = ns.Summon
     check(light and "the features panel is up and pinned, on the right" or "the features panel is not forced open",
-          ns.Features.IsOpen() == light and Sm.all.features:IsPinned() == light
+          ns.Features.IsOpen() == light and Sm.all.features:Stays() == light
           and Sm.all.features.dock == (light and "right" or "left"))
     check(light and "the quest list is up and pinned where the tracker was" or "the quest list is not forced open",
-          (ns.Quests.open == true) == light and Sm.all.quests:IsPinned() == light)
+          (ns.Quests.open == true) == light and Sm.all.quests:Stays() == light)
     check("the notifications are on the " .. (light and "right" or "left"), Sm.all.history.dock == (light and "right" or "left"))
     if light then
         ns.Center.Open()
@@ -190,11 +190,11 @@ if case == "new" or case == "old" then
         check("  and drawn, not at rest", ns.Registry.Get("QuestList").target == 1, ns.Registry.Get("QuestList").target)
         for _, p in ipairs({ { "quests", "quests" }, { "social", "social" } }) do
             ns.Features.Flip(p[1], false)
-            Sm.all[p[2]]:SetPinned(false)
+            Sm.all[p[2]]:SetShow(nil)
             local gone = not Sm.all[p[2]].open
             ns.Features.Flip(p[1], true)
             check(p[1] .. " off closes its panel, on brings it up pinned", gone and Sm.all[p[2]].open
-                  and Sm.all[p[2]]:IsPinned())
+                  and Sm.all[p[2]]:Stays())
         end
         check("a login's card opens who's online with MyUI's chat off, and again leaves it open", (function()
             Sm.all.social:Close("asked")
@@ -218,7 +218,7 @@ if case == "new" or case == "old" then
             Sm.all.quests:Open()
             Reload()
             check("an open panel comes back after a reload without a pin; no other does",
-                  Sm.all.quests.open and not Sm.all.quests:IsPinned() and not F.IsOpen() and not Sm.all.social.open)
+                  Sm.all.quests.open and not Sm.all.quests:Stays() and not F.IsOpen() and not Sm.all.social.open)
             Sm.driver:Fire("PLAYER_REGEN_DISABLED")
             Reload()
             check("  one a fight had put away too", Sm.all.quests.open)
@@ -237,7 +237,7 @@ if case == "new" or case == "old" then
             check("  everyone else with its header", home.open and home.folded and not F.IsOpen())
             ns.db.start = "light"
             F.Open()
-            home:SetPinned(true)
+            home:SetShow("always")
             ns.db.start, ns.db.pinned, ns.db.wasOpen = "light", pins, nil
             Sm.all.quests.resume = nil
             Sm.Restore()
@@ -246,17 +246,17 @@ if case == "new" or case == "old" then
         do
             local F, c = ns.Features, Sm.all.social
             local function Word()
-                for _, r in ipairs(F.panel.rows) do if r.switch.key == "social" then return r.state:GetText() end end
+                for _, r in ipairs(F.panel.rows) do if r.switch.key == "social" then return r.state:GetText() .. (r.toggle.on and "+" or "-") end end
             end
             local up = Word()
             c:Close("asked")
             local closed = Word()
-            F.Click("social")
-            check("a feature whose panel is closed says closed, and a click opens it", up == "On" and closed == "Closed"
-                  and c.open and S.On("social") and Word() == "On", tostring(up) .. " " .. tostring(closed))
-            F.Click("social")
-            check("  the next click turns it off", not S.On("social") and not c.open and Word() == "Off")
-            F.Click("social")
+            F.Show("social")
+            check("a feature whose panel is closed offers to open it, and a click does", up == "+" and closed == "Open+"
+                  and c.open and S.On("social") and Word() == "+", tostring(up) .. " " .. tostring(closed))
+            F.Flip("social")
+            check("  its switch turns it off", not S.On("social") and not c.open and Word() == "-")
+            F.Flip("social")
         end
         -- Notifications like the rest: "why is that panel handled differently".
         do
@@ -269,21 +269,21 @@ if case == "new" or case == "old" then
             T.Clear()
             local word = Row().state:GetText()
             T.Add("blue", "Testthing")
-            check("notifications with the list closed say so, and cards still appear", word == "Closed" and T.IsSpeaking())
-            Row():Click()
-            check("  a click opens the list", c.open and S.On("toasts") and Row().state:GetText() == "On")
+            check("notifications with the list closed say so, and cards still appear", word == "Open" and T.IsSpeaking())
+            Row().word:Click()
+            check("  a click on that opens the list", c.open and S.On("toasts") and Row().state:GetText() == "")
             local back = {}
             local wasRegister = _G.AlertFrame.RegisterEvent
             _G.AlertFrame.RegisterEvent = function(_, e) back[#back + 1] = e end
-            Row():Click()
-            check("  the next turns them off at once: no list, no cards, nothing heard", not c.open and not S.On("toasts")
+            Row().toggle:Click()
+            check("  its switch turns them off at once: no list, no cards, nothing heard", not c.open and not S.On("toasts")
                   and not T.IsSpeaking() and F.WaitingCount() == 0 and Absent("toasts"))
             T.Add("blue", "Testthing")
             check("  nothing is announced, and the key opens nothing", not T.IsSpeaking() and ns.Center.Open() == false and not c.open)
             check("  Blizzard's popups are back", #back == 3 and bn.ears.BN_FRIEND_ACCOUNT_ONLINE == true, #back)
-            Row():Click()
+            Row().toggle:Click()
             _G.AlertFrame.RegisterEvent = wasRegister
-            check("  on again: listening, the list up and pinned, Blizzard's quiet", c.open and c:IsPinned()
+            check("  on again: listening, the list up and pinned, Blizzard's quiet", c.open and c:Stays()
                   and not Absent("toasts") and bn.ears.BN_FRIEND_ACCOUNT_ONLINE == nil)
             T.Add("blue", "Testthing")
             check("  and cards appear", T.IsSpeaking())
@@ -294,7 +294,7 @@ if case == "new" or case == "old" then
             check("  a friend popup the player had off stays off", bn.ears.BN_FRIEND_ACCOUNT_ONLINE == nil)
             S.Set("toasts", true)
             _G.C_CVar = was
-            c:SetPinned(false)
+            c:SetShow(nil)
             c:Close("asked")
         end
         -- Mykel, 2027-01-01: on "just hid the default map".
@@ -302,7 +302,7 @@ if case == "new" or case == "old" then
         local home = mm:GetParent()
         ns.Features.Flip("minimap", true)
         mock.advance(ns, 1, 4)
-        check("minimap turned on brings MyUI's map up, pinned, at once", M.open == true and M.summon:IsPinned()
+        check("minimap turned on brings MyUI's map up, pinned, at once", M.open == true and M.summon:Stays()
               and M.panel:IsShown() and mm:GetParent() == M.panel.area)
         _G.MyUI_Map()
         local closed = not M.open

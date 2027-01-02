@@ -12,6 +12,9 @@ Target: WoW Midnight 12.1.7, TOC `120107`. Reference source read at build **12.1
 `MyUI/Theme.lua` owns how panels look: `Theme.Text`, `Fill`, `Ink`, `Tint`, `Round`, `Hover`. In a panel use those, never
 `Palette`; on the world use `Frames.Text` and `Palette`. `tools/make_corner.py` draws the corner. Not yet seen in game.
 
+`Features.Pages()` lists every setting, one page a feature; a new one is a label, its choices, `get` and `set`. A
+panel's Show is `Summon.ShowMode` / `SetShow`, stored where pins were (`db.pinned`).
+
 ## Where things stand (2026-11-28)
 
 **Shipping.** MyUI is built and published by CI; nothing is deployed by hand any more.
