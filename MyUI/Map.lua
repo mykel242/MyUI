@@ -40,7 +40,13 @@ local panel
 -- the map is square (the panel's grid), the ring and zoom buttons go (the
 -- wheel zooms), and the buttons line up in a row in the footer, small, on
 -- the right. All of it goes back when the map closes.
+--
+-- 2027-01-02 (Mykel): "the map needs a footer to hold the addon buttons - it
+-- looks cluttered overlapping the map". The row has its own strip under the
+-- map, as tall as it needs; with no buttons there is none.
 Map.BUTTON  = 18        -- a gathered button, square
+Map.BUTTON_GAP = 8
+Map.STRIP   = 30        -- the strip under the map, for one row of them
 Map.SQUARE_MASK = "Interface\\Buttons\\WHITE8X8"
 Map.ROUND_MASK  = "Interface\\Masks\\CircleMaskScalable"
 
@@ -175,16 +181,29 @@ function Map.Bare()
     end
 end
 
+--- The panel's height: the map, and the strip for `n` buttons under it.
+function Map.Fit(n)
+    local S = ns.Summon
+    local step = Map.BUTTON + Map.BUTTON_GAP
+    local across = math.floor((Map.WIDTH - 2 * S.PAD + Map.BUTTON_GAP) / step)
+    local rows = math.ceil(n / across)
+    local strip = rows > 0 and Map.STRIP + (rows - 1) * step or S.PAD
+    panel:SetHeight(S.Top(false) + U(Map.WIDTH - 2 * S.PAD) + U(strip))
+    return across, step
+end
+
 --- Line the buttons up in the footer, right to left; remember where each was.
 function Map.Gather()
     Map.kept = {}
-    local x = 0
+    local n = 0
+    local across, step = Map.Fit(0)
     local function Place(b)
         b:ClearAllPoints()
-        b:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -U(ns.Summon.PAD) - x, U(6))
+        b:SetPoint("TOPRIGHT", panel.area, "BOTTOMRIGHT", -U((n % across) * step),
+                   -U((Map.STRIP - Map.BUTTON) / 2 + math.floor(n / across) * step))
         b:SetSize(U(Map.BUTTON), U(Map.BUTTON))
         b:Show()
-        x = x + U(Map.BUTTON + 4)
+        n = n + 1
     end
     -- LibDBIcon's: hidden where they are, stood in for in the row.
     local names = {}
@@ -208,6 +227,7 @@ function Map.Gather()
         if b.SetHitRectInsets then b:SetHitRectInsets(0, 0, 0, 0) end
         Place(b)
     end
+    Map.Fit(n)
     -- The furniture that only fits the corner.
     local mm = _G.Minimap
     local furniture = Map.Furniture()

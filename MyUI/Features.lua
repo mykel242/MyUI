@@ -219,9 +219,15 @@ local function PanelSettings(key, shows)
              set = function(to) ns.Summon.SetSize(key, to) end }
 end
 
+-- Party and Raid is kept for each role. The page shows the one chosen on it:
+-- yours now, until you pick another (Features.role).
+local ROLES = { { key = "TANK", label = "Tank" }, { key = "HEALER", label = "Healer" }, { key = "DAMAGER", label = "Damage" } }
+
+local function Role() return ns.Clear.SettingRole(Features.role) end
+
 local function GroupSet(what)
     return function(to)
-        ns.Clear[what](to)
+        ns.Clear[what](to, Role())
         if ns.Group.Apply then ns.Group.Apply() end
     end
 end
@@ -255,13 +261,14 @@ function Features.Pages()
                          list = { { key = "above", label = "Above the Bar" }, { key = "pill", label = "On the Bar" } },
                          get = function() return ns.Frames.PctStyle() end,
                          set = function(to) ns.Frames.SetPctStyle(to) end } },
-        -- Both are kept for each role; these are your role's.
-        group = { { label = "Show", across = 3,
+        group = { { label = "When You Play", across = 3, list = ROLES, get = Role,
+                    set = function(to) Features.role = to end },
+                  { label = "Show", across = 3,
                     list = { { key = "always", label = "Always" }, { key = "combat", label = "In Combat" },
                              { key = "hover", label = "On Hover" } },
-                    get = function() return ns.Clear.GroupMode() end, set = GroupSet("SetGroupMode") },
+                    get = function() return ns.Clear.GroupMode(Role()) end, set = GroupSet("SetGroupMode") },
                   { label = "Party Layout", across = 3, tall = 2, list = LOOKS,
-                    get = function() return ns.Clear.GroupLook() end, set = GroupSet("SetGroupLook") } },
+                    get = function() return ns.Clear.GroupLook(Role()) end, set = GroupSet("SetGroupLook") } },
     }
 end
 
@@ -345,7 +352,7 @@ function Features.Turn(key)
         if not settings then return false end
         panel.pages[key] = BuildPage(key, settings)
     end
-    Features.page = key
+    Features.page, Features.role = key, nil
     Features.Refresh()
     return true
 end
@@ -364,14 +371,16 @@ local function PaintPage(page, open)
     end
 end
 
-local ROLES = { TANK = "tank", HEALER = "healer", DAMAGER = "damage" }
-
 --- The status line on a page: what it cannot show by itself.
 local function PageHint(key)
     local s = ns.Switches.BY_KEY[key]
     if Features.WaitingCount() > 0 then return Features.Hint() end
     if s and not ns.Switches.On(key) then return "Off. These are for when it is on." end
-    if key == "group" then return ("For your role now: %s."):format(ROLES[ns.Clear.SettingRole()] or "damage") end
+    if key == "group" then
+        for _, r in ipairs(ROLES) do
+            if r.key == ns.Clear.SettingRole() then return ("Your role now: %s."):format(r.label) end
+        end
+    end
     if key == "appearance" and not ns.Theme.Has(ns.Theme.Chosen("font").file) then
         return "Restart the game once to see this font."
     end

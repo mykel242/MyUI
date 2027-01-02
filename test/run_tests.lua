@@ -5559,7 +5559,9 @@ do
         mm.ZoomIn = zoom
         M.Toggle()
         local p, rel = btn:GetPoint(1)
-        local out = btn:GetParent() == M.panel and p == "BOTTOMRIGHT" and rel == M.panel
+        local out = btn:GetParent() == M.panel and p == "TOPRIGHT" and rel == M.panel.area
+                    and select(3, btn:GetPoint(1)) == "BOTTOMRIGHT" and select(5, btn:GetPoint(1)) < 0
+                    and near(M.panel:GetHeight(), ns.Summon.Top(false) + M.panel.area:GetHeight() + Scale.U(M.STRIP))
                     and btn:GetWidth() < 31 and zoom:GetAlpha() == 0
         M.Toggle()
         local p2, rel2 = btn:GetPoint(1)
@@ -5567,6 +5569,15 @@ do
         return out and btn:GetParent() == mm and p2 == "CENTER" and rel2 == mm and btn:GetWidth() == 31
            and zoom:GetAlpha() == 1, ("%s %s %s %s %s %s"):format(tostring(out), tostring(btn:GetParent() == mm),
            tostring(p2), tostring(rel2 == mm), tostring(btn:GetWidth()), tostring(zoom:GetAlpha()))
+    end)())
+    check("  the strip is only as tall as its buttons need: none, one row, two", (function()
+        M.Toggle()
+        local function Strip(n) M.Fit(n) return M.panel:GetHeight() - ns.Summon.Top(false) - M.panel.area:GetHeight() end
+        local across, step = M.Fit(0)
+        local none, one, full, two = Strip(0), Strip(1), Strip(across), Strip(across + 1)
+        M.Toggle()
+        return near(none, Scale.U(ns.Summon.PAD)) and near(one, Scale.U(M.STRIP)) and full == one
+           and near(two, Scale.U(M.STRIP + step)), across
     end)())
     check("the ring is hidden while the map is out, stays hidden, and goes back with it", (function()
         local was, ring = _G.MinimapBackdrop, mock.frame({ name = "MinimapBackdrop", parent = mm, shown = true })
@@ -5623,7 +5634,7 @@ do
         mm.GetChildren = function() return orig end
         M.Toggle()
         local proxy = M.proxies.BugSack
-        local ok = proxy and proxy:IsShown() and not orig:IsShown() and proxy:GetPoint(1) == "BOTTOMRIGHT"
+        local ok = proxy and proxy:IsShown() and not orig:IsShown() and proxy:GetPoint(1) == "TOPRIGHT"
         if proxy then proxy:Click("RightButton") end
         M.Toggle()
         mm.GetChildren = nil
@@ -6301,7 +6312,21 @@ do
         Chip("always"):Click()
         check("the party's layout is chosen by its drawing, and when it shows", ns.Clear.GroupLook() == "boxes"
               and ns.Clear.GroupMode() == "always" and #Chip("boxes").drawn == 5 and #Chip("list").drawn == 3
-              and F.panel.note:GetText():find("For your role now", 1, true) ~= nil)
+              and F.panel.note:GetText():find("Your role now", 1, true) ~= nil)
+        do
+            local now = ns.Clear.SettingRole()
+            local other = now == "TANK" and "HEALER" or "TANK"
+            local wasO = ns.Clear.GroupMode(other)
+            local mine = ns.Clear.GroupMode(now)
+            local lit = Chip(now).on
+            Chip(other):Click()
+            Chip("hover"):Click()
+            check("  for any role, not only yours now", lit and Chip(other).on and not Chip(now).on
+                  and ns.Clear.GroupMode(other) == "hover" and ns.Clear.GroupMode(now) == mine and Chip("hover").on)
+            ns.Clear.SetGroupMode(wasO, other)
+            F.Turn("group")
+            check("  opened again, it shows yours", Chip(now).on)
+        end
         ns.Clear.SetGroupLook(look) ns.Clear.SetGroupMode(mode)
         if ns.Group.Apply then ns.Group.Apply() end
         F.Turn("unitframes")
