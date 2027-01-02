@@ -567,9 +567,7 @@ Summon.DOCK_GAP = 8
 -- disabled correctly but we will need to account for where the default
 -- blizz components expect space". A Blizzard frame given back by a switch
 -- (Switches.lua) keeps its own place; a dock column that would cover it
--- moves. A tall one (the quest tracker) is stepped aside; a short one (the
--- minimap, the buffs) is gone under. Only frames up in the column's reach:
--- the top half of the screen, across the column's width.
+-- moves (Summon.Origin).
 
 local function Rect(f)
     local ui = _G.UIParent
@@ -624,7 +622,7 @@ Summon.EDGE_FRAMES = { left = { "CompactRaidFrameManager" } }
 Summon.SETTLE = { 2, 6 }
 
 -- The least of the screen a column keeps under its ceiling.
-Summon.MIN_SPAN = 0.4
+Summon.MIN_SPAN = 0.35
 
 local function EdgeRight(f)
     local right
@@ -647,60 +645,79 @@ function Summon.ColumnWidth(side)
     return U(Summon.WIDTH) * (k or Summon.SIZES[Summon.SIZE_DEFAULT])
 end
 
---- Does this Blizzard frame stand low, with room enough for a column over it?
--- Then the column ends above it. Blizzard's chat is a little taller than half
--- the screen: stepping aside for it put the left column mid-screen (Mykel,
--- 2027-01-02).
-local function Below(t, b, H)
-    if t <= H / 2 + 1 then return true end
-    return b < H / 2 and H - t + U(Summon.DOCK_TOP) - U(Summon.DOCK_GAP) >= H * Summon.MIN_SPAN
+--- The largest stretch of a column clear of Blizzard's frames: from, to (down
+-- from the top, in UI units), and the tallest frame in the way.
+local function Clear(list, cl, cr, top, bottom, gap)
+    local hit, tallest = {}, nil
+    for _, e in ipairs(list) do
+        if e.r > cl and e.l < cr and e.to > top and e.from < bottom then
+            hit[#hit + 1] = e
+            if not tallest or e.to - e.from > tallest.to - tallest.from then tallest = e end
+        end
+    end
+    table.sort(hit, function(a, b) return a.from < b.from end)
+    local from, best, bestTo = top, top, nil
+    local function Try(to)
+        if not bestTo or to - from > bestTo - best then best, bestTo = from, to end
+    end
+    for _, e in ipairs(hit) do
+        if e.from - gap > from then Try(e.from - gap) end
+        from = math.max(from, e.to + gap)
+    end
+    Try(math.max(from, bottom))
+    return best, bestTo, tallest, hit
 end
 
 Summon.moved = {}
 
---- Where a dock column starts: point, x, y in UI units against UIParent.
+--- Where a dock column stands: point, x, y in UI units against UIParent, and
+-- its floor, up from the screen's bottom.
+--
+-- It takes the largest clear stretch of the screen's edge, over or under what
+-- Blizzard has there. One frame at a time used to be dodged, each by itself:
+-- Blizzard's friends button, half way up, put the whole left column under it,
+-- and its chat put the column mid-screen (Mykel, 2027-01-02). Only when no
+-- stretch is MIN_SPAN of the screen does the column step aside. (Charon: a
+-- party frame's first rect at login left it under the screen's bottom.)
 function Summon.Origin(side)
     local d = Summon.DOCK[side]
     local x, y = U(d.x), U(d.y)
+    local reserve = U(Summon.Reserve())
     Summon.moved[side] = {}      -- by what, for /myui panels
     local ui = _G.UIParent
     local W = ui and ui.GetWidth and ui:GetWidth() or 0
     local H = ui and ui.GetHeight and ui:GetHeight() or 0
-    if type(W) ~= "number" or type(H) ~= "number" or W <= 0 or H <= 0 then return d.point, x, y end
+    if type(W) ~= "number" or type(H) ~= "number" or W <= 0 or H <= 0 then return d.point, x, y, reserve end
     local gap, colW = U(Summon.DOCK_GAP), Summon.ColumnWidth(side)
+    local moved = Summon.moved[side]
     if side == "left" then
         for _, name in ipairs(Summon.EDGE_FRAMES.left) do
             local f = _G[name]
             local r = f and f.IsShown and f:IsShown() and EdgeRight(f)
-            if r and r > 0 then x = math.max(x, r + gap) Summon.moved[side][1] = name end
+            if r and r > 0 then x = math.max(x, r + gap) moved[1] = name end
         end
     end
+    local list = {}
     for _, f in ipairs(Summon.GivenBack()) do
         local l, r, t, b = Rect(f)
         if l then
-            local cl, cr
-            if side == "left" then cl, cr = x, x + colW else cr = W + x; cl = cr - colW end
-            if r > cl and l < cr and not Below(t, b, H) then
-                local by = Summon.moved[side]
-                by[#by + 1] = ("%s (%.0f to %.0f, %.0f to %.0f up)"):format(
-                    f.GetName and f:GetName() or "a frame", l, r, b, t)
-                -- Charon: at login, Blizzard's party frames given back
-                -- briefly reported a rect that put the whole left column
-                -- under the screen's bottom. Going under a frame may never
-                -- leave the column less than MIN_SPAN of the screen: past
-                -- that, step aside instead.
-                local under = b - H - gap
-                local floor = U(Summon.Reserve())
-                local tooLow = H + under - floor < H * Summon.MIN_SPAN
-                if t - b > H / 2 or tooLow then
-                    if side == "right" then x = math.min(x, l - W - gap) else x = math.max(x, r + gap) end
-                else
-                    y = math.min(y, b - H - gap)
-                end
-            end
+            list[#list + 1] = { l = l, r = r, from = H - t, to = H - b, name = f.GetName and f:GetName() or "a frame" }
         end
     end
-    return d.point, x, y
+    local home, from, to, tallest, hit = x, nil, nil, nil, nil
+    for _ = 1, #list + 1 do
+        local cl, cr
+        if side == "left" then cl, cr = x, x + colW else cr = W + x; cl = cr - colW end
+        if cl < 0 or cr > W then break end
+        from, to, tallest, hit = Clear(list, cl, cr, -y, H - reserve, gap)
+        for _, e in ipairs(hit) do
+            moved[#moved + 1] = ("%s (%.0f to %.0f across, %.0f to %.0f down)"):format(e.name, e.l, e.r, e.from, e.to)
+        end
+        if not tallest or to - from >= H * Summon.MIN_SPAN then return d.point, x, -from, H - to end
+        if side == "right" then x = tallest.l - W - gap else x = tallest.r + gap end
+    end
+    -- No room anywhere: the edge, over whatever is there.
+    return d.point, home, y, reserve
 end
 
 -- ---------------------------------------------------------------------------
@@ -816,22 +833,7 @@ end
 
 --- The column's floor, in UI units up from the screen's bottom.
 function Summon.Floor(side)
-    local floor = U(Summon.Reserve())
-    local ui = _G.UIParent
-    local W = ui and ui.GetWidth and ui:GetWidth() or 0
-    local H = ui and ui.GetHeight and ui:GetHeight() or 0
-    if type(W) ~= "number" or type(H) ~= "number" or W <= 0 or H <= 0 then return floor end
-    local _, x = Summon.Origin(side)
-    local colW = Summon.ColumnWidth(side)
-    local cl, cr
-    if side == "left" then cl, cr = x, x + colW else cr = W + x; cl = cr - colW end
-    for _, f in ipairs(Summon.GivenBack()) do
-        local l, r, t, b = Rect(f)
-        if l and r > cl and l < cr and Below(t, b, H) and t + U(Summon.DOCK_GAP) > floor then
-            floor = t + U(Summon.DOCK_GAP)
-        end
-    end
-    return floor
+    return (select(4, Summon.Origin(side)))
 end
 
 --- The height a column has for its panels; math.huge while the screen is

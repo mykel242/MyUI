@@ -6192,8 +6192,6 @@ do
     check("  folded and opened again, it is home", not look:IsShown() and F.panel.rows[1]:IsShown())
     check("a font the game has not read yet is asked for again, and drawn once it has", (function()
         local file = T.Chosen("font").file
-        local probe = _G.UIParent:CreateFontString()
-        local real = probe.SetFont
         local late = T.FONTS[2]
         local other, old = late.file, T.Chosen("font").key
         late.file = "not\\read\\yet.ttf"
@@ -6214,6 +6212,29 @@ do
         late.file = other
         T.Set("font", old)
         return before == T.GAME_FONT and after == "not\\read\\yet.ttf" and drawn and T.FontFile() == file
+    end)())
+    check("  a no from the client is not believed when the letters are the font's", (function()
+        local late, make = T.FONTS[3], _G.UIParent.CreateFontString
+        local other = late.file
+        late.file = "drawn\\anyway.ttf"
+        _G.UIParent.CreateFontString = function(...)
+            local fs = make(...)
+            local now
+            fs.SetFont = function(_, f) now = f; return f ~= late.file end
+            fs.GetStringWidth = function() return now == late.file and 210 or 190 end
+            return fs
+        end
+        local drawn = T.Has(late.file)
+        late.file = "never\\there.ttf"
+        _G.UIParent.CreateFontString = function(...)
+            local fs = make(...)
+            fs.SetFont = function(_, f) return f == T.GAME_FONT end
+            fs.GetStringWidth = function() return 190 end
+            return fs
+        end
+        local absent = T.Has(late.file)
+        _G.UIParent.CreateFontString, late.file = make, other
+        return drawn and not absent and #T.FontReport() > 2
     end)())
     check("text has its own size, apart from its panel's", (function()
         local function Height() return Last(text, "SetFont")[2] end
@@ -6506,7 +6527,7 @@ do
         local party = mock.frame({ name = "CompactPartyFrame" })
         local wasP = _G.CompactPartyFrame
         _G.CompactPartyFrame = party
-        party.__rect = { 10, 640, 150, 1190 }        -- 550 tall: short, but low
+        party.__rect = { 10, 560, 150, 1190 }
         party:Show()
         S.Set("group", false)
         local _, px, py = ns.Summon.Origin("left")
@@ -6520,6 +6541,28 @@ do
               near(ax, Scale.U(16)) and near(ay, Scale.U(-16)) and ns.Summon.Floor("left") > 610, ax .. "," .. ay)
         S.Set("group", true)
         _G.CompactPartyFrame = wasP
+        do      -- as it stood on Mykel's screen, 2576 by 1449: chat, its tabs, the friends button
+            local Sm = ns.Summon
+            local real = Sm.GivenBack
+            local function At(name, l, top, r, bottom)
+                local f = mock.frame({ name = name })
+                f.__rect = { l, 1449 - bottom, r, 1449 - top }
+                return f
+            end
+            local w, h = ui.__w, ui.__h
+            ui.__w, ui.__h = 2576, 1449
+            local frames = { At("ChatFrame1", 105, 725, 640, 1390), At("GeneralDockManager", 105, 700, 640, 724),
+                             At("QuickJoinToastButton", 69, 625, 98, 665) }
+            Sm.GivenBack = function() return frames end
+            local _, x, y, floor = Sm.Origin("left")
+            check("  Blizzard's chat and friends button: the column stays in the corner, over them",
+                  near(x, Scale.U(16)) and near(y, Scale.U(-16)) and floor > 1449 - 625, ("%.0f %.0f %.0f"):format(x, y, floor))
+            check("    and says what it made room for", #Sm.moved.left == 3 and Sm.moved.left[1]:find("QuickJoin", 1, true) ~= nil)
+            frames = { At("Short", 0, 0, 200, 200) }
+            check("    a short one at the top is gone under", near(select(3, Sm.Origin("left")), -200 - Scale.U(Sm.DOCK_GAP)))
+            Sm.GivenBack = real
+            ui.__w, ui.__h = w, h
+        end
         -- A layout of their own: no cooldowns low down to keep clear of.
         do
             local Sm, C = ns.Summon, ns.Clear

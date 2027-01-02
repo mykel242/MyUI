@@ -204,17 +204,48 @@ end
 Theme.TITLE = 14
 Theme.SIZES = { [9] = 11, [10] = 12, [11] = 13 }
 
--- The client starts reading a font file when it is first asked for, and says
--- no until it has it. Taken for the answer, that first no left every panel in
--- the game's font (Mykel, 2027-01-02). So: ask as this file loads, never keep
--- a no, and dress everything again once the answer is yes (AwaitFont).
+-- Is it really drawn? What the client answers cannot be relied on: it can say
+-- no before it has read a file, and no to one it then draws, and a font family
+-- is not checked at all. So a line is set in the game's font and then in the
+-- file, and measured: another width is another font. A no is never kept; once
+-- it is a yes everything is dressed again (AwaitFont). Mykel, 2027-01-02:
+-- every panel stayed in the game's font.
+local SAMPLE = "Hamburgefonstiv 0123 WMil"
 local has, probes = {}, {}
+Theme.report = {}        -- file -> what was found (/myui fonts)
+
+local function Path(p)
+    return type(p) == "string" and (p:lower():gsub("/", "\\")) or nil
+end
+
+local function Probe(key)
+    local p = probes[key]
+    if not p then
+        p = UIParent:CreateFontString(nil, "BACKGROUND")
+        p:SetPoint("TOPLEFT", UIParent, "BOTTOMRIGHT", 50, -50)      -- off the screen
+        probes[key] = p
+    end
+    return p
+end
+
+local function Width(p)
+    p:SetText(SAMPLE)
+    local w = p.GetStringWidth and p:GetStringWidth()
+    return type(w) == "number" and not ns.Compat.IsSecret(w) and w or 0
+end
+
 --- Can the game draw this file yet?
 function Theme.Has(file)
     if not has[file] then
-        probes[file] = probes[file] or UIParent:CreateFontString(nil, "BACKGROUND")
-        local ok, yes = pcall(probes[file].SetFont, probes[file], file, 12, "")
-        has[file] = ok and yes ~= false
+        local p = Probe(file)
+        pcall(p.SetFont, p, Theme.GAME_FONT, 20, "")
+        local before = Width(p)
+        local ok, yes = pcall(p.SetFont, p, file, 20, "")
+        local after = Width(p)
+        local now = ok and p.GetFont and p:GetFont() or nil
+        has[file] = ok and (yes ~= false or Path(now) == Path(file) or math.abs(after - before) > 0.5)
+        Theme.report[file] = ("said %s, font now %s, width %.1f to %.1f"):format(
+            ok and tostring(yes) or "error", tostring(now), before, after)
     end
     return has[file]
 end
@@ -224,6 +255,17 @@ function Theme.RequestFonts()
     for _, f in ipairs(Theme.FONTS) do Theme.Has(f.file) Theme.Has(f.bold) end
 end
 Theme.RequestFonts()
+
+--- What was found out about each font, in lines. Kept in the saved settings a
+-- while after login, to be read there when a font does not show.
+function Theme.FontReport()
+    local out = { "chosen: " .. Theme.Chosen("font").key .. ", drawn with " .. Theme.FontFile() }
+    for file, text in pairs(Theme.report) do
+        out[#out + 1] = (file:match("([^\\]+)$") or file) .. ": " .. text
+    end
+    table.sort(out, function(a, b) return a < b end)
+    return out
+end
 
 Theme.FONT_TRIES = { 0, 0.5, 2, 5, 10 }
 Theme.shown = nil        -- the files everything was last dressed in
@@ -238,6 +280,7 @@ local waiter = CreateFrame("Frame")
 waiter:RegisterEvent("PLAYER_ENTERING_WORLD")
 waiter:SetScript("OnEvent", function()
     for _, t in ipairs(Theme.FONT_TRIES) do C_Timer.After(t, Theme.AwaitFont) end
+    C_Timer.After(12, function() if ns.db then ns.db.fontReport = Theme.FontReport() end end)
 end)
 Theme.waiter = waiter
 
@@ -264,7 +307,17 @@ local function Family(file, height, flags)
         end
         families.n = (families.n or 0) + 1
         local ok, made = pcall(_G.CreateFontFamily, "MyUIFont" .. families.n, members)
-        families[key] = ok and made or false
+        made = ok and made or false
+        -- Only if it draws the file's letters as the file itself does.
+        if made then
+            local p, q = Probe("direct"), Probe("family")
+            p:SetFont(file, height, flags)
+            q:SetFontObject(made)
+            local a, b = Width(p), Width(q)
+            if math.abs(a - b) > 0.5 then made = false end
+            Theme.report.family = ("%s: alone %.1f, in a family %.1f"):format(key, a, b)
+        end
+        families[key] = made
     end
     return families[key] or nil
 end

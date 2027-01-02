@@ -233,6 +233,7 @@ local COMMANDS = {
     { "test",         "the acceptance checklist; test report | reset | <phase>" },
     { "outline",      "diagnostic boxes around every frame, above everything" },
     { "claims",       "who is claiming each frame, and every recent transition" },
+    { "fonts",        "which of the theme's fonts the game draws" },
     { "panels",       "the summoned panels: open, when shown, column, rows, where" },
     { "notify",       "send a card: <hue> [name] [count] | demo | clear | dismiss" },
     { "sources",      "what feeds notifications: thresholds, readings, latches" },
@@ -510,6 +511,10 @@ local HANDLERS = {
         if not ns.Actions then return end
         ns.Print("watching the modifier keys for 10s -- hold each key, then each mouse button")
         ns.Actions.WatchMods(10)
+    end,
+    fonts        = function()
+        ns.Print("fonts:")
+        for _, line in ipairs(ns.Theme.FontReport()) do ns.Raw("  " .. line) end
     end,
     size         = function(arg)
         -- A panel's own size: /myui size quests small.

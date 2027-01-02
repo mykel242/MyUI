@@ -162,6 +162,8 @@ end
 Features.KEYS = { { "MYUI_PEEK", "Peek" }, { "MYUI_MAP", "Map" }, { "MYUI_QUESTS", "Quests" },
                   { "MYUI_CENTER", "Notifications" }, { "MYUI_SOCIAL", "Who's Online" }, { "MYUI_TALK", "Chat" } }
 
+Features.HINT_MAX = 40      -- characters the status line holds
+
 --- The status line, when nothing is pointed at: what waits for a reload, else
 -- your keys (Mykel, 2027-01-01: "what is the PEEK key anything else?").
 function Features.Hint()
@@ -173,7 +175,9 @@ function Features.Hint()
     for i, k in ipairs(Features.KEYS) do
         local key = ns.Actions.KeyText(k[1])
         if key ~= "" then
-            says[#says + 1] = k[2] .. ": " .. key
+            -- Whole or not at all: no key cut off half way.
+            local one = k[2] .. ": " .. key
+            if #table.concat(says, "  .  ") + #one <= Features.HINT_MAX then says[#says + 1] = one end
         elseif i == 1 then
             return "No Peek key yet. Set one in Keybindings."
         end
