@@ -875,6 +875,13 @@ towards it do not. Folded, the bar names the first goal not done. Not there: a s
 the extra widgets some events hang in Blizzard's tracker.
 **Item quality** (2027-01-01, Mykel: "so i can pick out those sweet purples quicker"): an item's name, uncommon and
 better, is in its quality's colour on its card, in the list and on the folded bar. Blizzard's own colours, not the palette's.
+**The theme** (`Theme.lua`, 2027-01-02, Mykel: "a modern sans-serif font", "a few palette choices like terminal-emulators
+get", low clutter but not clinical). Two sets of colours: § 7's thirteen for what is drawn on the world, and the chosen
+palette's for what stands on a surface (panels, cards, folded bars). Six palettes, each colour at least 4.5:1 on its
+surface; `accent` is only for what can be pressed or what moves. Four fonts, shipped, for both sets; Korean and Chinese
+come from the game's. Titles 14, rows 13, the rest 12. Soft corners are one shipped picture (§ 1's "no textures" has
+this exception). Start: Paper, Open Sans, soft, 90%. Chosen on the Appearance page of MyUI home, shown at once. An item
+quality's colour too light for a light palette is darkened there until it reads.
 **Scrolling**: a list longer than its panel takes the mouse wheel, and a line one pixel wide down its right edge shows which part is on screen; "+N more" gives it more room if the column has any,
 else turns the page, and at the end goes back to the top. Hiding the whole UI (Alt-Z, a cinematic) is not a close.
 **Each panel has its own size** (2027-01-01): small 0.7, medium 0.85, large 1, three squares in its header with its own lit;

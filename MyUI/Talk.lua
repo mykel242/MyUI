@@ -22,7 +22,7 @@
 
 local ADDON, ns = ...
 
-local Scale, Palette = ns.Scale, ns.Palette
+local Scale = ns.Scale
 local U = function(v) return Scale.U(v) end
 
 local Talk = {}
@@ -30,7 +30,7 @@ ns.Talk = Talk
 
 Talk.KEEP   = 200       -- messages kept
 -- On the summoned panels' grid (Summon.lua): a message is two grid lines.
-Talk.ROW    = 2 * ns.Summon.ROW_H - 12   -- who + up to two lines of what
+Talk.ROW    = 2 * ns.Summon.ROW_H - 10   -- who + up to two lines of what
 Talk.ROWS   = 6
 Talk.ROWS_ALL = ns.Summon.ROWS_MAX
 Talk.WHO_W  = 70
@@ -132,14 +132,14 @@ local function Row(i)
     r:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -U(S.PAD), -top)
     r.dot = S.Dot(r)
     r.dot:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -U(7))
-    r.who = ns.Frames.Text(r, 10, "textPrimary", "LEFT")
+    r.who = ns.Theme.Text(r, 10, "textPrimary", "LEFT")
     r.who:SetPoint("TOPLEFT", r, "TOPLEFT", U(S.DOT + S.GAP), -U(5))
     r.who:SetWidth(U(Talk.WHO_W))
     r.who:SetWordWrap(false)
-    r.age = ns.Frames.Text(r, 10, "textDim", "RIGHT")
+    r.age = ns.Theme.Text(r, 10, "textDim", "RIGHT")
     r.age:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, -U(5))
-    r.age:SetWidth(U(28))
-    r.text = ns.Frames.Text(r, 11, "textPrimary", "LEFT")
+    r.age:SetWidth(U(34))
+    r.text = ns.Theme.Text(r, 11, "textPrimary", "LEFT")
     r.text:SetPoint("TOPLEFT", r.who, "TOPRIGHT", U(S.GAP), U(1))
     r.text:SetPoint("TOPRIGHT", r.age, "TOPLEFT", -U(S.GAP), U(1))
     r.text:SetHeight(U(Talk.ROW - 6))
@@ -147,7 +147,7 @@ local function Row(i)
     r.text:SetWordWrap(true)
     if r.text.SetMaxLines then r.text:SetMaxLines(2) end
     r:SetScript("OnClick", function(self) if self.entry then Talk.Reply(self.entry) end end)
-    ns.Frames.HoverEdge(r, 2)
+    ns.Theme.Hover(r, 2)
     r:EnableMouse(false)
     r:Hide()
     return r
@@ -175,10 +175,10 @@ function Talk.Build()
     panel.online = CreateFrame("Button", nil, panel)
     panel.online:SetSize(U(90), U(16))
     panel.online:SetPoint("RIGHT", header.size, "LEFT", -U(6), 0)
-    panel.online.text = ns.Frames.Text(panel.online, 10, "textDim", "RIGHT")
+    panel.online.text = ns.Theme.Text(panel.online, 10, "textDim", "RIGHT")
     panel.online.text:SetAllPoints()
     panel.online:SetScript("OnClick", function() if ns.Social then ns.Social.Toggle() end end)
-    ns.Frames.HoverEdge(panel.online, 2)
+    ns.Theme.Hover(panel.online, 2)
 
     local items = { { key = nil, label = "All" } }
     for _, g in ipairs(Talk.GROUPS) do
@@ -266,13 +266,13 @@ function Talk.Refresh()
         if e then
             if e.mine then
                 r.who:SetText("You")
-                r.who:SetTextColor(Palette.Get("textDim"))
+                ns.Theme.Ink(r.who, "textDim")
             else
                 ns.Guard.Send(r.who, "SetText", Short(e.who) or "")
-                r.who:SetTextColor(Palette.Get("textPrimary"))
+                ns.Theme.Ink(r.who, "textPrimary")
             end
             ns.Guard.Send(r.text, "SetText", e.text or "")
-            r.text:SetTextColor(Palette.Get("textPrimary"))
+            ns.Theme.Ink(r.text, "textPrimary")
             r.age:SetText(ns.Toast.FormatAge(now - e.at))
             r.dot:SetHue(Talk.HUE[e.group] or "textDim")
             r.dot:Show()
@@ -287,7 +287,7 @@ function Talk.Refresh()
         local r = rows[1]
         r.who:SetText("")
         r.text:SetText(Talk.filter and ("No " .. Talk.GROUP_LABEL[Talk.filter] .. " yet") or "Nothing yet")
-        r.text:SetTextColor(Palette.Get("textDim"))
+        ns.Theme.Ink(r.text, "textDim")
         r.age:SetText("")
         r.dot:Hide()
         r:Show()

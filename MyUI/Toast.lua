@@ -10,7 +10,7 @@
 
 local ADDON, ns = ...
 
-local Scale, Palette = ns.Scale, ns.Palette
+local Scale = ns.Scale
 
 local Toast = {}
 ns.Toast = Toast
@@ -116,13 +116,11 @@ local function Build(index)
     f:SetFrameStrata(ns.Frames.STRATA)
     f:SetSize(U(Toast.WIDTH), U(Toast.HEIGHT))
 
-    local sf = ns.Summon.SURFACE
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(sf[1], sf[2], sf[3], sf[4])
+    ns.Theme.Round(f, "surface")
     f.edge = f:CreateTexture(nil, "ARTWORK")
-    f.edge:SetPoint("TOPLEFT")
-    f.edge:SetPoint("BOTTOMLEFT")
+    -- Clear of the soft corners.
+    f.edge:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -U(ns.Theme.RADIUS))
+    f.edge:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, U(ns.Theme.RADIUS))
     f.edge:SetWidth(U(Toast.EDGE))
 
     f.icon = f:CreateTexture(nil, "ARTWORK")
@@ -136,9 +134,9 @@ local function Build(index)
     f.dot = ns.Summon.Dot(f)
     f.dot:SetSize(U(Toast.DOT), U(Toast.DOT))
     f.dot:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", U(PAD + 2), -U(2))
-    f.label = ns.Frames.Text(f, 12, "textDim", "LEFT")
+    f.label = ns.Theme.Text(f, 12, "textDim", "LEFT")
     f.label:SetPoint("LEFT", f.dot, "RIGHT", U(6), 0)
-    f.name = ns.Frames.Text(f, 18, "textPrimary", "LEFT")
+    f.name = ns.Theme.Text(f, 18, "textPrimary", "LEFT")
     f.name:SetPoint("BOTTOMLEFT", f.icon, "BOTTOMRIGHT", U(PAD + 2), 0)
     f.name:SetPoint("RIGHT", f, "RIGHT", -U(PAD), 0)
     f.name:SetWordWrap(false)
@@ -209,21 +207,15 @@ function Toast.QualityColor(quality)
     return c.r, c.g, c.b
 end
 
---- Colour a text so, or in `hue` (a palette name) when it has no quality.
-function Toast.Tint(text, quality, hue)
-    local r, g, b = Toast.QualityColor(quality)
-    if r then text:SetTextColor(r, g, b, 1) else text:SetTextColor(Palette.Get(hue or "textPrimary")) end
-end
-
 local function Paint(f)
     local item = f.item
     local hue = Toast.HUES[item.kind]
     f.dot:SetHue(hue)
-    f.edge:SetColorTexture(Palette.Get(hue))
+    ns.Theme.Fill(f.edge, hue)
     f.icon:SetTexture(item.icon or Toast.ICONS[item.kind])
     f.label:SetText(item.label or Toast.LABELS[item.kind])
     f.name:SetText(Toast.Label(item))
-    Toast.Tint(f.name, item.quality)
+    ns.Theme.Tint(f.name, item.quality)
 end
 
 --- Repaint every live toast now.

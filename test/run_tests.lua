@@ -79,7 +79,7 @@ end
 section("Load")
 -- ---------------------------------------------------------------------------
 
-check("every file in the TOC was loaded", #ns.__loadedFiles == 37, #ns.__loadedFiles)
+check("every file in the TOC was loaded", #ns.__loadedFiles == 38, #ns.__loadedFiles)
 
 -- Each delivered phase gets an annotated git tag named after the TOC version,
 -- so these three must agree before one is cut. They drift silently otherwise,
@@ -101,7 +101,7 @@ check("  and the addon agrees with it",
       tonumber(toc["X-Phase"]) == ns.phase, toc["X-Phase"] .. " vs " .. tostring(ns.phase))
 check("  and reports the TOC version, not a stale one",
       ns.version == toc.Version, ns.version .. " vs " .. tostring(toc.Version))
-for _, mod in ipairs({ "Compat", "Scale", "Palette", "Guard", "Registry",
+for _, mod in ipairs({ "Compat", "Scale", "Palette", "Guard", "Registry", "Theme",
                        "Frames", "Reveal", "Peek", "Toast", "Log", "Center", "Sources", "Outline", "Testing",
                        "Rules", "Copy" }) do
     check("  ns." .. mod .. " exists", ns[mod] ~= nil)
@@ -2833,10 +2833,7 @@ end)())
 -- entry: the palette is the resting HUD's thirteen colours.
 check("the opaque surface is not smuggled into the palette",
       ns.Palette.colors["surface"] == nil and ns.Palette.COUNT == 13)
-check("  and it is the value Round 5 named", (function()
-    local s = Center.SURFACE
-    return math.abs(s[1] - 10/255) < 0.001 and math.abs(s[4] - 0.86) < 0.001
-end)())
+check("  the theme holds it, 90% solid", select(4, ns.Theme.Get("surface")) == 0.9)
 
 check("it lists what the log holds", (function()
     Log.Clear()
@@ -5995,6 +5992,127 @@ do
     db.groupBy, db.groupLook, db.group = savedBy, savedLook, savedOld
     db.groupBy, db.groupLook = nil, nil
     G.Apply()
+end
+
+-- ---------------------------------------------------------------------------
+section("The theme (2027-01-02)")
+-- ---------------------------------------------------------------------------
+do
+    local T, F = ns.Theme, ns.Features
+    local was = ns.db.theme
+    ns.db.theme = nil
+    check("it starts as Mykel chose: Paper, Open Sans, soft, 90%", T.Chosen("palette").key == "paper"
+          and T.Chosen("font").key == "opensans" and T.Chosen("corners").key == "soft" and T.Chosen("background").key == 90)
+    check("  four fonts to choose from, each there with its licence", #T.FONTS == 4 and (function()
+        for _, f in ipairs(T.FONTS) do
+            for _, path in ipairs({ f.file, f.bold, (f.file:gsub("%-Regular.ttf", "-OFL.txt")) }) do
+                local h = io.open("../MyUI/" .. path:match("(Fonts.*)"):gsub("\\", "/"), "rb")
+                if not h then return false, path end
+                h:close()
+            end
+        end
+        return true
+    end)())
+    check("  and the corner's picture", (function()
+        local h = io.open("../MyUI/Textures/corner.tga", "rb")
+        return h and h:close() and true or false
+    end)())
+    check("every palette reads: 4.5 to 1, text and marks on the surface, words on a button", (function()
+        for _, p in ipairs(T.PALETTES) do
+            local c = p.rgb
+            local function Reads(a, b)
+                return T.Contrast(c[a][1], c[a][2], c[a][3], c[b][1], c[b][2], c[b][3]) >= 4.5
+            end
+            for name in pairs(c) do
+                if name ~= "surface" and name ~= "raised" and not Reads(name, "surface") then return false, p.key .. " " .. name end
+            end
+            if not Reads("text", "raised") then return false, p.key .. " text on raised" end
+        end
+        return true
+    end)())
+    check("an epic's purple is Blizzard's; a green too light for Paper is darker there, and only there", (function()
+        local r = T.Readable(0.64, 0.21, 0.93)
+        local _, g = T.Readable(0.12, 1, 0)
+        T.Set("palette", "graphite")
+        local _, dark = T.Readable(0.12, 1, 0)
+        T.Set("palette", "paper")
+        return near(r, 0.64) and g < 0.7 and dark == 1
+    end)())
+    check("a colour it does not have is an error", not pcall(T.Get, "teal"))
+
+    local parent = CreateFrame("Frame", nil, UIParent)
+    local text = T.Text(parent, 11, "textPrimary", "LEFT")
+    local box = T.Round(parent, "surface")
+    local world = ns.Frames.Text(parent, 11, "textPrimary", "LEFT")
+    local function Is(got, name)
+        local r, g, b = T.Get(name)
+        return near(got[1], r) and near(got[2], g) and near(got[3], b)
+    end
+    local function Last(f, method)
+        for i = #f.__calls, 1, -1 do if f.__calls[i].method == method then return f.__calls[i] end end
+        return {}
+    end
+    local light = { unpack(text.__textColor) }
+    check("another palette shows at once", T.Set("palette", "nord") and Is(text.__textColor, "textPrimary")
+          and not near(light[1], text.__textColor[1]) and ns.db.theme.palette == "nord")
+    check("  the surface with it, as see-through as chosen", Is(Last(box.all[7], "SetColorTexture"), "surface")
+          and T.Set("background", 75) and near(Last(box.all[7], "SetColorTexture")[4], 0.75))
+    check("  what is drawn on the world stays light", near(world.__textColor[1], 240 / 255))
+    check("soft corners are the picture, square ones are not", (function()
+        local corner = box.all[1]
+        local soft = Last(corner, "SetTexture")[1] == T.CORNER and Is(Last(corner, "SetVertexColor"), "surface")
+        T.Set("corners", "square")
+        local v = Last(corner, "SetVertexColor")
+        return soft and Is(Last(corner, "SetColorTexture"), "surface") and v[1] == 1 and v[4] == 1
+    end)())
+    check("another font shows at once, on panels and on the world", T.Set("font", "roboto")
+          and Last(text, "SetFont")[1]:find("Roboto-Regular", 1, true) ~= nil
+          and Last(world, "SetFont")[1]:find("Roboto-Regular", 1, true) ~= nil)
+    check("  not one there is none of", T.Set("font", "papyrus") == false and T.Set("sound", "loud") == false
+          and T.Chosen("font").key == "roboto")
+    check("with font families, other scripts come from the game's fonts", (function()
+        local made
+        _G.CreateFontFamily = function(name, members) made = members return { name = name } end
+        T.Set("font", "inter")
+        _G.CreateFontFamily = nil
+        local by = {}
+        for _, m in ipairs(made or {}) do by[m.alphabet] = m.file end
+        return Last(text, "SetFontObject")[1] ~= nil and by.roman:find("Inter", 1, true) and by.russian:find("Inter", 1, true)
+               and by.korean:find("2002", 1, true) and by.simplifiedchinese and by.traditionalchinese and true or false
+    end)())
+    check("a font the game cannot draw yet falls back to the game's", (function()
+        local had, file = T.Has, T.Chosen("font").file
+        T.Has = function(f) return f ~= file end
+        local got = T.FontFile()
+        T.Has = had
+        return got == T.GAME_FONT
+    end)())
+    T.Set("palette", "paper") T.Set("background", 90) T.Set("corners", "soft") T.Set("font", "opensans")
+    check("back at the start, nothing is stored", next(ns.db.theme) == nil)
+
+    -- The page in MyUI home.
+    F.Open()
+    F.panel.appearance:Click()
+    local look = F.panel.look
+    local function Chip(key)
+        for _, b in ipairs(look.chips) do if b.key == key then return b end end
+    end
+    check("home's last row turns to the Appearance page", look:IsShown() and not F.panel.rows[1]:IsShown()
+          and F.panel.__header.title:GetText() == "Appearance" and #look.chips == 15)
+    Chip("gruvbox"):Click()
+    check("  a click there chooses, and shows which", T.Chosen("palette").key == "gruvbox" and Chip("gruvbox").on
+          and not Chip("paper").on and Is(Chip("gruvbox").text.__textColor, "onAccent"))
+    look.back:Click()
+    check("  and back to the rows, which say the palette", F.panel.rows[1]:IsShown() and not look:IsShown()
+          and F.panel.appearance.state:GetText():find("Gruvbox", 1, true) ~= nil)
+    F.panel.appearance:Click()
+    F.Close()
+    F.Open()
+    check("  folded and opened again, it is home", not look:IsShown() and F.panel.rows[1]:IsShown())
+    F.Close()
+    PutAway()
+    T.Set("palette", "paper")
+    ns.db.theme = was
 end
 
 -- ---------------------------------------------------------------------------

@@ -7,6 +7,11 @@ Target: WoW Midnight 12.1.7, TOC `120107`. Reference source read at build **12.1
 
 ---
 
+## Theme (2027-01-02)
+
+`MyUI/Theme.lua` owns how panels look: `Theme.Text`, `Fill`, `Ink`, `Tint`, `Round`, `Hover`. In a panel use those, never
+`Palette`; on the world use `Frames.Text` and `Palette`. `tools/make_corner.py` draws the corner. Not yet seen in game.
+
 ## Where things stand (2026-11-28)
 
 **Shipping.** MyUI is built and published by CI; nothing is deployed by hand any more.

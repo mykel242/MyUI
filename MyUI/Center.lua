@@ -16,7 +16,7 @@
 
 local ADDON, ns = ...
 
-local Scale, Palette = ns.Scale, ns.Palette
+local Scale = ns.Scale
 local U = function(v) return Scale.U(v) end
 
 local Center = {}
@@ -42,7 +42,6 @@ Center.ROLLUP   = true   -- runs of the same thing read as one row
 -- look like something the HUD may draw at rest.
 -- (Round 005: the surface lives in Summon.lua now, shared with the quest
 -- list, so the two summoned panels cannot drift apart.)
-Center.SURFACE = ns.Summon.SURFACE
 
 -- The filter row: SPEC 6's five hues, by what each means. Violet leads
 -- because whispers are the reason chat and the history are one view (SPEC 14).
@@ -160,12 +159,12 @@ local function BuildRow(parent, index)
     row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -U(S.PAD), -top)
     row.dot = S.Dot(row)
     row.dot:SetPoint("LEFT")
-    row.age = ns.Frames.Text(row, 10, "textDim", "RIGHT")
+    row.age = ns.Theme.Text(row, 10, "textDim", "RIGHT")
     row.age:SetPoint("RIGHT")
-    row.age:SetWidth(U(28))
-    row.count = ns.Frames.Text(row, 10, "textDim", "RIGHT")
+    row.age:SetWidth(U(34))
+    row.count = ns.Theme.Text(row, 10, "textDim", "RIGHT")
     row.count:SetPoint("RIGHT", row.age, "LEFT", -U(S.GAP), 0)
-    row.name = ns.Frames.Text(row, 11, "textPrimary", "LEFT")
+    row.name = ns.Theme.Text(row, 11, "textPrimary", "LEFT")
     row.name:SetPoint("LEFT", row.dot, "RIGHT", U(S.GAP), 0)
     row.name:SetPoint("RIGHT", row.count, "LEFT", -U(S.GAP), 0)
     row.name:SetWordWrap(false)
@@ -175,7 +174,7 @@ local function BuildRow(parent, index)
     row:SetScript("OnClick", function(self, button)
         if self.entry then Center.ClickRow(self.entry, button) end
     end)
-    ns.Frames.HoverEdge(row, 2)
+    ns.Theme.Hover(row, 2)
     row:HookScript("OnEnter", Center.ArmBags)
     row:EnableMouse(false)
     row:Hide()
@@ -367,7 +366,7 @@ function Center.Refresh()
             row:Show()
             row.dot:SetHue(ns.Toast.HUES[e.kind] or "textDim")
             row.name:SetText(tostring(e.name or ""))
-            ns.Toast.Tint(row.name, e.quality)
+            ns.Theme.Tint(row.name, e.quality)
             row.count:SetText((e.count or 1) > 1 and ("x" .. e.count) or "")
             row.age:SetText(ns.Toast.FormatAge(now - (tonumber(e.at) or now)))
         end
@@ -376,7 +375,7 @@ function Center.Refresh()
         local row = panel.rows[1]
         row.dot:SetHue("textDim")
         row.name:SetText("Nothing yet")
-        ns.Toast.Tint(row.name)
+        ns.Theme.Tint(row.name)
         row.count:SetText("")
         row.age:SetText("")
         row:Show()

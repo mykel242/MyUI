@@ -19,7 +19,7 @@
 
 local ADDON, ns = ...
 
-local Scale, Palette = ns.Scale, ns.Palette
+local Scale = ns.Scale
 local U = function(v) return Scale.U(v) end
 
 local Dev = {}
@@ -199,10 +199,10 @@ local function BuildRow(parent, index)
     row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -U(S.PAD), -top)
     row.dot = S.Dot(row)
     row.dot:SetPoint("LEFT")
-    row.when = ns.Frames.Text(row, 10, "textDim", "RIGHT")
+    row.when = ns.Theme.Text(row, 10, "textDim", "RIGHT")
     row.when:SetPoint("RIGHT")
-    row.when:SetWidth(U(48))
-    row.name = ns.Frames.Text(row, 11, "textPrimary", "LEFT")
+    row.when:SetWidth(U(58))
+    row.name = ns.Theme.Text(row, 11, "textPrimary", "LEFT")
     row.name:SetPoint("LEFT", row.dot, "RIGHT", U(S.GAP), 0)
     row.name:SetPoint("RIGHT", row.when, "LEFT", -U(S.GAP), 0)
     row.name:SetWordWrap(false)
@@ -217,7 +217,7 @@ local function BuildRow(parent, index)
             Dev.Copy(("%s  %s  %s%s"):format(e.when or "", e.kind, e.text, e.detail and ("\n\n" .. e.detail) or ""))
         end
     end)
-    ns.Frames.HoverEdge(row, 2)
+    ns.Theme.Hover(row, 2)
     row:EnableMouse(false)
     row:Hide()
     return row
@@ -242,7 +242,7 @@ function Dev.Build()
         Dev.Refresh()
     end)
 
-    panel.under = ns.Frames.Text(panel, 10, "textDim", "LEFT")
+    panel.under = ns.Theme.Text(panel, 10, "textDim", "LEFT")
     panel.under:SetPoint("TOPLEFT", panel, "TOPLEFT", U(S.PAD), -S.Top(true))
     panel.under:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -U(S.PAD), -S.Top(true))
     panel.under:SetHeight(U(S.ROW_H))
@@ -338,7 +338,7 @@ function Dev.Refresh()
             row:Show()
             row.dot:SetHue(ns.Toast.HUES[Dev.HUE[e.kind]] or "textDim")
             row.name:SetText(e.text)
-            row.name:SetTextColor(Palette.Get(e.kind == "error" and "danger" or "textPrimary"))
+            ns.Theme.Ink(row.name, e.kind == "error" and "danger" or "textPrimary")
             row.when:SetText(e.when or "")
         else
             row:Hide()
@@ -348,7 +348,7 @@ function Dev.Refresh()
         local row = panel.rows[1]
         row.dot:SetHue("textDim")
         row.name:SetText(Dev.On() and "Nothing yet" or "Off -- /myui dev on")
-        row.name:SetTextColor(Palette.Get("textDim"))
+        ns.Theme.Ink(row.name, "textDim")
         row.when:SetText("")
         row:Show()
         shown = 1

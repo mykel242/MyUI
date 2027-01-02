@@ -20,7 +20,7 @@
 
 local ADDON, ns = ...
 
-local Scale, Palette = ns.Scale, ns.Palette
+local Scale = ns.Scale
 local U = function(v) return Scale.U(v) end
 
 local Quests = {}
@@ -322,8 +322,8 @@ end
 -- summoned panels match -- left-aligned rows, pin and close -- and the same
 -- going-away: by itself once you are done with it, unless pinned.
 Quests.ROW      = ns.Summon.ROW_H + 4   -- title, a gap, the bar, a gap
-Quests.DETAIL   = 15     -- one objective line
-Quests.STATUS_W = 44
+Quests.DETAIL   = 18     -- one objective line
+Quests.STATUS_W = 64
 Quests.BAR_H    = 2
 Quests.MAX_QUESTS = 8
 Quests.MAX_ALL_ROWS = 30 -- the whole list, opened
@@ -364,15 +364,15 @@ local function Row()
     local r = CreateFrame("Button", nil, frame)
     r:SetSize(Inner(), U(Quests.ROW))
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    r.status = ns.Frames.Text(r, 10, "textDim", "RIGHT")
+    r.status = ns.Theme.Text(r, 10, "textDim", "RIGHT")
     r.status:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, -U(3))
     r.status:SetWidth(U(Quests.STATUS_W))
-    r.text = ns.Frames.Text(r, 11, "textPrimary", "LEFT")
+    r.text = ns.Theme.Text(r, 11, "textPrimary", "LEFT")
     r.text:SetWordWrap(false)
     r.dot = ns.Summon.Dot(r)
-    r.dot:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -U(5))
+    r.dot:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -U(8))
     r.trough = r:CreateTexture(nil, "BACKGROUND", nil, 1)
-    r.trough:SetColorTexture(Palette.Get("trough"))
+    ns.Theme.Fill(r.trough, "trough")
     r.trough:SetHeight(U(Quests.BAR_H))
     r.trough:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, U(4))
     r.trough:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, U(4))
@@ -387,7 +387,7 @@ local function Row()
     end)
     r:SetScript("OnEnter", function(self) if self.line then Quests.ShowCard(self) end end)
     r:SetScript("OnLeave", function() Quests.HideCard() end)
-    ns.Frames.HoverEdge(r, 3)
+    ns.Theme.Hover(r, 3)
     r:EnableMouse(false)
     r:Hide()
     return r
@@ -399,7 +399,7 @@ local function RowAt(i)
 end
 
 local function Detail()
-    local d = ns.Frames.Text(frame, 10, "textDim", "LEFT")
+    local d = ns.Theme.Text(frame, 10, "textDim", "LEFT")
     d:SetWordWrap(false)
     d:Hide()
     return d
@@ -413,7 +413,7 @@ local function BuildCard()
     card.lines = {}
     local pad = ns.Summon.PAD
     for i = 1, Quests.CARD_LINES do
-        local l = ns.Frames.Text(card, i == 1 and 11 or 10, i == 1 and "textPrimary" or "textDim", "LEFT")
+        local l = ns.Theme.Text(card, i == 1 and 11 or 10, i == 1 and "textPrimary" or "textDim", "LEFT")
         l:SetWidth(U(Quests.CARD_W - 2 * pad))
         -- The title may take two lines rather than lose its end.
         l:SetWordWrap(i == 1)
@@ -605,7 +605,7 @@ function Quests.PaintScenario()
         local r = srows[i]
         if not r then
             r = Row()
-            r.status:SetWidth(U(70))
+            r.status:SetWidth(U(84))
             srows[i] = r
         end
         r:ClearAllPoints()
@@ -613,7 +613,7 @@ function Quests.PaintScenario()
         r.text:ClearAllPoints()
         r.text:SetPoint("TOPLEFT", r, "TOPLEFT", U(indent), -U(3))
         -- As much room as the status leaves.
-        if status ~= "" then r.text:SetPoint("TOPRIGHT", r.status, "TOPRIGHT", -U(8 + 6.5 * #status), 0)
+        if status ~= "" then r.text:SetPoint("TOPRIGHT", r.status, "TOPRIGHT", -U(8 + 7.5 * #status), 0)
         else r.text:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, -U(3)) end
         r.text:SetText(text)
         r.status:SetText(status)
@@ -628,16 +628,16 @@ function Quests.PaintScenario()
         local r = Put(1, s.name, s.note or "")
         r.dot:SetHue(Quests.HUE.event)
         r.dot:Show()
-        r.text:SetTextColor(Palette.Get("textPrimary"))
-        r.status:SetTextColor(Palette.Get(s.complete and "notifGreen" or "notifAmber"))
+        ns.Theme.Ink(r.text, "textPrimary")
+        ns.Theme.Ink(r.status, s.complete and "notifGreen" or "notifAmber")
         r.line = { q = { title = s.name, objectives = {}, notes = s.notes } }
         for i, g in ipairs(s.goals) do
             r = Put(i + 1, g.text, g.status)
             local hue = g.done and "notifGreen" or g.failed and "danger" or "textPrimary"
-            r.text:SetTextColor(Palette.Get(g.done and "textDim" or hue))
-            r.status:SetTextColor(Palette.Get(hue))
+            ns.Theme.Ink(r.text, g.done and "textDim" or hue)
+            ns.Theme.Ink(r.status, hue)
             if g.frac then
-                r.fill:SetColorTexture(Palette.Get(g.timed and "notifAmber" or "fill"))
+                ns.Theme.Fill(r.fill, g.timed and "notifAmber" or "accent")
                 r.fill:SetWidth(math.max((Inner() - U(indent)) * g.frac, 0.01))
                 r.trough:Show(); r.fill:Show()
             end
@@ -705,14 +705,14 @@ local function Paint(r, l)
     if l.pinned or act or (l.q and l.q.complete) then
         r.text:SetPoint("TOPRIGHT", r.status, "TOPLEFT", -U(8), 0)
         r.status:SetText(l.q.complete and not act and "Ready" or l.status)
-        r.status:SetTextColor(Palette.Get(act and "notifAmber" or l.q.complete and "notifGreen" or "textDim"))
+        ns.Theme.Ink(r.status, act and "notifAmber" or l.q.complete and "notifGreen" or "textDim")
         r.status:Show()
     else
         r.text:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, -U(3))
         r.status:Hide()
     end
     r.text:SetText(l.text)
-    r.text:SetTextColor(Palette.Get(l.colour))
+    ns.Theme.Ink(r.text, l.colour)
 end
 
 function Quests.Refresh()
@@ -736,7 +736,7 @@ function Quests.Refresh()
         local r = RowAt(i)
         used = i
         Paint(r, l)
-        r.fill:SetColorTexture(Palette.Get(l.q.complete and not l.q.click and "notifGreen" or ((l.pinned or l.q.click) and "notifAmber" or "fill")))
+        ns.Theme.Fill(r.fill, l.q.complete and not l.q.click and "notifGreen" or ((l.pinned or l.q.click) and "notifAmber" or "fill"))
         r.fill:SetWidth(math.max(Inner() * l.frac, 0.01))
         r.fill:Show()
         r.trough:Show()
@@ -845,7 +845,7 @@ function Quests.ShowCard(row)
         n = n + 1
         local t = card.lines[n]
         t:SetText(text)
-        t:SetTextColor(Palette.Get(colour))
+        ns.Theme.Ink(t, colour)
         t:Show()
     end
     for _, o in ipairs(l.q.objectives) do

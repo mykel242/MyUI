@@ -135,7 +135,7 @@ function Chat.Build()
     box.label = ns.Frames.Text(box, 10, "textDim", "LEFT")
     box.label:SetPoint("BOTTOMLEFT", box, "TOPLEFT", 0, U(4))
 
-    box:SetFont(ns.Frames.FONT, U(12), "")
+    ns.Theme.SetFont(box, U(12))
     box:SetTextColor(ns.Frames.TextColor("textPrimary"))
     box:SetTextInsets(U(8), U(8), 0, 0)
     box:SetAutoFocus(false)

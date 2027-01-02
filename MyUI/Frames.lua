@@ -28,8 +28,7 @@ Frames.STRATA = "MEDIUM"
 
 -- SPEC.md gives type sizes in mock pixels like every other measurement, so they
 -- go through the same conversion. 12pt reads as 9.6 units.
-Frames.FONT = _G.STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
-local FONT = Frames.FONT
+-- The font is the theme's (Theme.SetFont).
 
 local function Fill(parent, colorName, layer)
     local t = parent:CreateTexture(nil, layer or "ARTWORK")
@@ -100,10 +99,10 @@ end
 local function Legible(fs, size)
     local style = Frames.TextStyle()
     if style == "outline" then
-        fs:SetFont(FONT, U(size), "OUTLINE")
+        ns.Theme.SetFont(fs, U(size), "OUTLINE")
         fs:SetShadowOffset(0, 0)
     else
-        fs:SetFont(FONT, U(size), "")
+        ns.Theme.SetFont(fs, U(size))
         if style == "shadow" then
             local px = Scale.Hairline()
             fs:SetShadowColor(Palette.Get("tickDark"))

@@ -13,7 +13,7 @@
 
 local ADDON, ns = ...
 
-local Scale, Palette = ns.Scale, ns.Palette
+local Scale = ns.Scale
 local U = function(v) return Scale.U(v) end
 
 local Features = {}
@@ -97,10 +97,11 @@ local function BuildRow(parent, index)
     row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -U(S.PAD), -top)
     row.dot = S.Dot(row)
     row.dot:SetPoint("LEFT")
-    row.state = ns.Frames.Text(row, 10, "textDim", "RIGHT")
+    row.state = ns.Theme.Text(row, 10, "textDim", "RIGHT")
     row.state:SetPoint("RIGHT")
     row.state:SetWidth(U(130))
-    row.name = ns.Frames.Text(row, 11, "textPrimary", "LEFT")
+    row.state:SetWordWrap(false)
+    row.name = ns.Theme.Text(row, 11, "textPrimary", "LEFT")
     row.name:SetPoint("LEFT", row.dot, "RIGHT", U(S.GAP), 0)
     row.name:SetPoint("RIGHT", row.state, "LEFT", -U(S.GAP), 0)
     row.name:SetWordWrap(false)
@@ -121,7 +122,7 @@ local function BuildRow(parent, index)
     row:SetScript("OnLeave", function()
         if panel then panel.note:SetText(Features.Hint()) end
     end)
-    ns.Frames.HoverEdge(row, 2)
+    ns.Theme.Hover(row, 2)
     row:EnableMouse(false)
     return row
 end
@@ -163,6 +164,94 @@ function Features.Summary()
     return "Turn Things On and Off", "textDim"
 end
 
+-- ---------------------------------------------------------------------------
+-- Appearance: a page of home's own, in place of the rows (Theme.lua)
+-- ---------------------------------------------------------------------------
+
+local function BuildChip(parent, what, e)
+    local S, T = ns.Summon, ns.Theme
+    local b = CreateFrame("Button", nil, parent)
+    b:SetHeight(U(S.ROW_H - 4))
+    b.back = T.Round(b, "trough", -4, 0, 3)
+    b.text = T.Text(b, 10, "textPrimary", "CENTER")
+    b.text:SetAllPoints()
+    b.text:SetText(e.label)
+    b.key = e.key
+    b:SetScript("OnEnter", function(self) if not self.on then T.Ink(self.text, "accent") end end)
+    b:SetScript("OnLeave", function(self) T.Ink(self.text, self.on and "onAccent" or "textPrimary") end)
+    b:SetScript("OnClick", function(self)
+        T.Set(what, self.key)
+        Features.Refresh()
+    end)
+    return b
+end
+
+-- How many rows the page takes: a label, then its choices, for each.
+local function LookRows()
+    local n = 1
+    for _, c in ipairs(ns.Theme.CHOICES) do n = n + 1 + math.ceil(#c.list / c.across) end
+    return n
+end
+
+local function BuildLook()
+    local S, T = ns.Summon, ns.Theme
+    local look = CreateFrame("Frame", nil, panel)
+    look:SetPoint("TOPLEFT", panel, "TOPLEFT", U(S.PAD), -S.Top(false))
+    look:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -U(S.PAD), -S.Top(false))
+    look:SetHeight(LookRows() * U(S.ROW_H))
+    look.back = CreateFrame("Button", nil, look)
+    look.back:SetPoint("TOPLEFT")
+    look.back:SetPoint("TOPRIGHT")
+    look.back:SetHeight(U(S.ROW_H))
+    look.back.text = T.Text(look.back, 11, "accent", "LEFT")
+    look.back.text:SetAllPoints()
+    look.back.text:SetText("\226\128\185 Back")
+    look.back:SetScript("OnClick", function() Features.Look(false) end)
+    T.Hover(look.back, 2)
+    look.chips = {}
+    local y, gap = S.ROW_H, 4
+    for _, c in ipairs(T.CHOICES) do
+        local label = T.Text(look, 10, "textDim", "LEFT")
+        label:SetPoint("BOTTOMLEFT", look, "TOPLEFT", 0, -U(y + S.ROW_H - 4))
+        label:SetText(c.label)
+        y = y + S.ROW_H
+        local w = (S.WIDTH - 2 * S.PAD - (c.across - 1) * gap) / c.across
+        for i, e in ipairs(c.list) do
+            local b = BuildChip(look, c.key, e)
+            local col = (i - 1) % c.across
+            b:SetWidth(U(w))
+            b:SetPoint("TOPLEFT", look, "TOPLEFT", U(col * (w + gap)), -U(y))
+            look.chips[#look.chips + 1] = b
+            b.what = c.key
+            if col == c.across - 1 or i == #c.list then y = y + S.ROW_H end
+        end
+    end
+    look:Hide()
+    panel.look = look
+end
+
+--- Turn to the Appearance page, or back.
+function Features.Look(on)
+    Features.looking = on and true or false
+    Features.Refresh()
+end
+
+local function PaintLook(open)
+    local T = ns.Theme
+    for _, b in ipairs(panel.look.chips) do
+        b.on = T.Chosen(b.what).key == b.key
+        b.back:Paint(b.on and "accent" or "trough")
+        T.Ink(b.text, b.on and "onAccent" or "textPrimary")
+        b:EnableMouse(open)
+    end
+    panel.look.back:EnableMouse(open)
+end
+
+-- Rows, the Appearance row and the status line; or the page and the line.
+local function RowsNow()
+    return (Features.looking and LookRows() or #ns.Switches.LIST + 1) + 1
+end
+
 function Features.Build()
     if panel then return panel end
     local S = ns.Summon
@@ -181,10 +270,17 @@ function Features.Build()
         panel.rows[i] = row
     end
 
-    panel.note = ns.Frames.Text(panel, 10, "textDim", "LEFT")
-    local below = S.Top(false) + #panel.rows * U(S.ROW_H)
-    panel.note:SetPoint("TOPLEFT", panel, "TOPLEFT", U(S.PAD), -below)
-    panel.note:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -U(S.PAD), -below)
+    -- Last of the rows: how all of it looks.
+    local appearance = BuildRow(panel, #panel.rows + 1)
+    appearance.name:SetText("Appearance")
+    appearance.dot:Hide()
+    appearance:SetScript("OnClick", function() Features.Look(true) end)
+    panel.appearance = appearance
+    BuildLook()
+
+    panel.note = ns.Theme.Text(panel, 10, "textDim", "LEFT")
+    panel.note:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", U(S.PAD), U(8))
+    panel.note:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -U(S.PAD), U(8))
     panel.note:SetHeight(U(S.ROW_H))
     panel.note:SetWordWrap(false)
 
@@ -199,13 +295,16 @@ function Features.Build()
         -- Every switch and the note, always.
         rowH = function() return U(S.ROW_H) end,
         chrome = function() return S.Height(0, false, false) end,
-        want = function() return #ns.Switches.LIST + 1 end,
-        min = function() return #ns.Switches.LIST + 1 end,
+        want = RowsNow,
+        min = RowsNow,
         show = function()
             panel:Show()
             Features.Refresh()
         end,
-        hide = function() panel:Hide() end,
+        hide = function()
+            panel:Hide()
+            Features.looking = false      -- opened again, it is home
+        end,
     })
     return panel
 end
@@ -218,26 +317,32 @@ function Features.Refresh()
         local s = row.switch
         local on = ns.Switches.On(s.key)
         local waiting = Features.Waiting(s.key)
-        row.dot:SetHue(on and "notifGreen" or "textDim")
+        row.dot:SetHue(on and "accent" or "textDim")
         row.name:SetText(s.label)
-        row.name:SetTextColor(Palette.Get(on and "textPrimary" or "textDim"))
+        ns.Theme.Ink(row.name, on and "textPrimary" or "textDim")
         -- Stood down for another addon, and not set by the player: say which.
         local stood = not on and ns.Switches.Standing()[s.key]
         if stood and ns.db and ns.db.switches and ns.db.switches[s.key] ~= nil then stood = nil end
         row.state:SetText(Features.Word(s, on) .. (stood and (" \194\183 " .. stood) or "")
                           .. (waiting and " \194\183 Reload" or ""))
-        row.state:SetTextColor(Palette.Get(waiting and "notifAmber"
-                               or (on and not Features.Closed(s.key) and "textPrimary" or "textDim")))
-        row:EnableMouse(open)
-        row:Show()
+        ns.Theme.Ink(row.state, waiting and "notifAmber"
+                               or (on and not Features.Closed(s.key) and "textPrimary" or "textDim"))
+        row:EnableMouse(open and not Features.looking)
+        if Features.looking then row:Hide() else row:Show() end
     end
+    local look = panel.appearance
+    look.state:SetText(ns.Theme.Chosen("palette").label .. " \226\128\186")
+    look:EnableMouse(open and not Features.looking)
+    if Features.looking then look:Hide() panel.look:Show() else look:Show() panel.look:Hide() end
+    PaintLook(open and Features.looking)
     local waiting = Features.WaitingCount()
     local title = "MyUI"
-    if waiting > 0 then title = title .. (" \194\183 %d to reload"):format(waiting) end
+    if Features.looking then title = "Appearance" elseif waiting > 0 then title = title .. (" \194\183 %d to reload"):format(waiting) end
     panel.__header.title:SetText(title)
-    panel.note:SetText(Features.Hint())
+    panel.note:SetText(Features.looking and not ns.Theme.Has(ns.Theme.Chosen("font").file)
+                       and "Restart the game once to see this font." or Features.Hint())
     S.Mouse(panel, open)
-    panel:SetHeight(S.Height((#panel.rows + 1) * U(S.ROW_H), false, false))
+    panel:SetHeight(S.Height(RowsNow() * U(S.ROW_H), false, false))
     if open then S.Layout() end
 end
 

@@ -55,6 +55,17 @@ Keys for peek, the panels (Notifications, Quests, Chat, Who's Online, Map, MyUI 
 to a whisper, name what's under the cursor and the debug report are under
 **Key Bindings → MyUI**.
 
+### Appearance
+
+The last row of MyUI home opens the Appearance page. A change shows at once.
+
+- **Palette:** Paper (light, the default), Graphite, Nord, Gruvbox, Catppuccin, Solarized.
+- **Font:** Open Sans (the default), Roboto, Inter, Carlito.
+- **Corners** soft or square, and how solid the **panel background** is.
+
+Panels and cards follow the palette. What is drawn straight on the world, such as health bars,
+stays light on any palette so it can be read there.
+
 ### Edit Mode layout
 
 MyUI builds its own Edit Mode layout, one per screen size (Wide, Standard, Compact), as a
@@ -144,4 +155,5 @@ uploading). It takes the version from git and never from a hand edit.
 
 ## License
 
-MIT; see `LICENSE`.
+MIT; see `LICENSE`. The fonts in `MyUI/Fonts` are their authors', under the SIL Open Font
+License beside each.

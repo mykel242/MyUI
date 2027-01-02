@@ -148,7 +148,8 @@ end
 --- Lay out the inside of one button for its size.
 local function Dress(b)
     local sz = SizeOf(b)
-    b.__name:SetFont(ns.Frames.FONT, U(sz.font), "")
+    b.__name.__size = sz.font
+    ns.Theme.SetFont(b.__name, U(sz.font))
     b.__name:ClearAllPoints()
     b.__role:ClearAllPoints()
     b.__health:ClearAllPoints()
@@ -268,11 +269,8 @@ function Group.NameTip()
     local tip = CreateFrame("Frame", "MyUIGroupNameTip", UIParent)
     tip:SetFrameStrata("TOOLTIP")
     tip:SetSize(U(Group.TIP_W), U(20))
-    local bg = tip:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    local sf = ns.Summon and ns.Summon.SURFACE or { 0.04, 0.04, 0.05, 0.86 }
-    bg:SetColorTexture(sf[1], sf[2], sf[3], sf[4])
-    tip.text = ns.Frames.Text(tip, 11, "textPrimary", "CENTER")
+    ns.Theme.Round(tip, "surface")
+    tip.text = ns.Theme.Text(tip, 11, "textPrimary", "CENTER")
     tip.text:SetPoint("LEFT", tip, "LEFT", U(6), 0)
     tip.text:SetPoint("RIGHT", tip, "RIGHT", -U(6), 0)
     if tip.text.SetWordWrap then tip.text:SetWordWrap(false) end

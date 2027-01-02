@@ -3,8 +3,7 @@
 -- be pinned open and a way to have it disappear", and the quest list and the
 -- history "should match better". This is what both summoned panels share:
 --
---   * ONE SURFACE. The history's dark surface (SPEC 7's recorded exception:
---     it exists only while you are looking at it), a hairline top and bottom,
+--   * ONE SURFACE. The theme's (Theme.lua: palette, corners, background),
 --     a header row with a title on the left and PIN and CLOSE on the right.
 --   * ONE BEHAVIOUR. A summoned panel stays until you close it: its key,
 --     its x, or Escape for those that take it. It used to leave by itself
@@ -14,7 +13,7 @@
 
 local ADDON, ns = ...
 
-local Scale, Palette = ns.Scale, ns.Palette
+local Scale = ns.Scale
 local U = function(v) return Scale.U(v) end
 
 local Summon = {}
@@ -34,14 +33,14 @@ ns.Summon = Summon
 --             and its text
 Summon.WIDTH    = 320
 Summon.PAD      = 10
-Summon.HEADER_H = 26
-Summon.FILTER_H = 22
-Summon.ROW_H    = 22
+Summon.HEADER_H = 30
+Summon.FILTER_H = 26
+Summon.ROW_H    = 26
 -- The most rows a panel builds: more than any screen's column holds, so
 -- what ends a panel is the column (Summon.Share), never its own count.
 -- Charon play: "+1 more" over a column of empty space.
 Summon.ROWS_MAX = 64
-Summon.FOOTER_H = 22
+Summon.FOOTER_H = 26
 Summon.DOT      = 8
 Summon.GAP      = 6
 -- Round 005 play: "the panels should start near the top of the screen
@@ -56,12 +55,8 @@ Summon.BOTTOM_RESERVE = 230
 -- Blizzard's menu and bags, should they come up.
 Summon.BOTTOM_OTHER = 100
 
--- SPEC 7's one recorded exception, moved here from Center.lua so the two
--- panels cannot drift apart: rgba(10,10,12,0.86).
-Summon.SURFACE = { 10 / 255, 10 / 255, 12 / 255, 0.86 }
-
 -- The header's buttons and their gaps, from the right edge.
-Summon.HEADER_RIGHT = 132
+Summon.HEADER_RIGHT = 142
 
 local function DB()
     if not ns.db then return {} end
@@ -71,7 +66,7 @@ end
 
 local function Hairline(parent, colorName)
     local line = parent:CreateTexture(nil, "ARTWORK")
-    line:SetColorTexture(Palette.Get(colorName))
+    ns.Theme.Fill(line, colorName)
     line:SetHeight(Scale.Hairline())
     -- Kept one pixel at every panel size (Summon.Resize).
     parent.__lines = parent.__lines or {}
@@ -94,19 +89,9 @@ function Summon.Depth(frame, above)
     frame:SetFrameLevel(Summon.LEVEL + (above or 0))
 end
 
---- The surface alone: background and the top and bottom hairlines.
+--- The surface alone, in the theme's colour and corners.
 function Summon.Surface(frame)
-    local s = Summon.SURFACE
-    local bg = frame:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(s[1], s[2], s[3], s[4])
-    local top = Hairline(frame, "fillDim")
-    top:SetPoint("TOPLEFT")
-    top:SetPoint("TOPRIGHT")
-    local bottom = Hairline(frame, "fillDim")
-    bottom:SetPoint("BOTTOMLEFT")
-    bottom:SetPoint("BOTTOMRIGHT")
-    frame.__surface = { bg = bg, top = top, bottom = bottom }
+    frame.__surface = ns.Theme.Round(frame, "surface")
     return frame.__surface
 end
 
@@ -116,17 +101,17 @@ local function CloseButton(parent)
     x.strokes = {}
     for _, angle in ipairs({ 45, -45 }) do
         local t = x:CreateTexture(nil, "OVERLAY")
-        t:SetColorTexture(Palette.Get("textDim"))
+        ns.Theme.Fill(t, "textDim")
         t:SetSize(U(12), Scale.Hairline() * 2)
         t:SetPoint("CENTER")
         if t.SetRotation then t:SetRotation(math.rad(angle)) end
         x.strokes[#x.strokes + 1] = t
     end
     x:SetScript("OnEnter", function(self)
-        for _, t in ipairs(self.strokes) do t:SetColorTexture(Palette.Get("danger")) end
+        for _, t in ipairs(self.strokes) do ns.Theme.Fill(t, "danger") end
     end)
     x:SetScript("OnLeave", function(self)
-        for _, t in ipairs(self.strokes) do t:SetColorTexture(Palette.Get("textDim")) end
+        for _, t in ipairs(self.strokes) do ns.Theme.Fill(t, "textDim") end
     end)
     return x
 end
@@ -136,18 +121,18 @@ local function FoldButton(parent)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(U(14), U(14))
     local t = b:CreateTexture(nil, "OVERLAY")
-    t:SetColorTexture(Palette.Get("textDim"))
+    ns.Theme.Fill(t, "textDim")
     t:SetPoint("CENTER")
     t:SetSize(U(10), Scale.Hairline() * 2)
-    b:SetScript("OnEnter", function() t:SetColorTexture(Palette.Get("textPrimary")) end)
-    b:SetScript("OnLeave", function() t:SetColorTexture(Palette.Get("textDim")) end)
+    b:SetScript("OnEnter", function() ns.Theme.Fill(t, "textPrimary") end)
+    b:SetScript("OnLeave", function() ns.Theme.Fill(t, "textDim") end)
     return b
 end
 
 local function PinButton(parent)
     local b = CreateFrame("Button", nil, parent)
-    b:SetSize(U(44), U(16))
-    b.text = ns.Frames.Text(b, 10, "textDim", "RIGHT")
+    b:SetSize(U(50), U(16))
+    b.text = ns.Theme.Text(b, 10, "textDim", "RIGHT")
     b.text:SetAllPoints()
     return b
 end
@@ -170,7 +155,7 @@ local function SizeButton(parent)
         p.square:SetSize(U(side), U(side))
         p.square:SetPoint("BOTTOM", p, "BOTTOM", 0, U(4))
         function p.Paint(over)
-            p.square:SetColorTexture(Palette.Get((p.on or over) and "textPrimary" or "fillDim"))
+            ns.Theme.Fill(p.square, p.on and "accent" or over and "textPrimary" or "fillDim")
         end
         p:SetScript("OnEnter", function() p.Paint(true) end)
         p:SetScript("OnLeave", function() p.Paint(false) end)
@@ -182,11 +167,11 @@ local function SizeButton(parent)
 end
 
 --- Surface plus header: a title at the left, pin and close at the right,
--- and the hairline under the header. Returns the header's parts.
+-- Returns the header's parts.
 function Summon.Chrome(frame, title)
     Summon.Surface(frame)
     local h = {}
-    h.title = ns.Frames.Text(frame, 10, "textDim", "LEFT")
+    h.title = ns.Theme.Text(frame, ns.Theme.TITLE, "textPrimary", "LEFT")
     h.title:SetPoint("TOPLEFT", frame, "TOPLEFT", U(Summon.PAD), -U(8))
     h.title:SetText(title or "")
     h.close = CloseButton(frame)
@@ -203,9 +188,6 @@ function Summon.Chrome(frame, title)
     h.strip:SetPoint("TOPLEFT")
     h.strip:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -U(Summon.HEADER_RIGHT), -U(Summon.HEADER_H))
     h.strip:EnableMouse(false)
-    h.under = Hairline(frame, "trough")
-    h.under:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -U(Summon.HEADER_H))
-    h.under:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -U(Summon.HEADER_H))
     frame.__header = h
     return h
 end
@@ -281,7 +263,8 @@ function Summon.Dot(parent, hue)
 
     function d:SetHue(name)
         local shape = Summon.SHAPE[name] or "square"
-        local r, g, b, a = Palette.Get(name)
+        ns.Theme.Remember(self, self.SetHue, name)
+        local r, g, b, a = ns.Theme.Get(name)
         for key, t in pairs(self.shapes) do
             if key == shape then
                 local tex = t.tex or t
@@ -309,7 +292,7 @@ function Summon.Filters(frame, items, onPick)
         c:SetSize(U(w), U(Summon.FILTER_H - 4))
         c:SetPoint("TOPLEFT", frame, "TOPLEFT", U(Summon.PAD + (i - 1) * w), -U(Summon.HEADER_H + 2))
         c.key, c.label, c.hue = item.key, ns.Title(item.label), item.hue
-        c.text = ns.Frames.Text(c, 10, "textPrimary", "LEFT")
+        c.text = ns.Theme.Text(c, 10, "textPrimary", "LEFT")
         if item.hue then
             c.dot = Summon.Dot(c, item.hue)
             c.dot:SetPoint("LEFT")
@@ -336,7 +319,7 @@ function Summon.PaintFilters(frame, counts, chosen)
         local n = counts[c.key or "all"] or 0
         c.text:SetText(c.key and tostring(n) or ("All " .. n))
         local lit = chosen == c.key
-        c.text:SetTextColor(Palette.Get(lit and "textPrimary" or "textDim"))
+        ns.Theme.Ink(c.text, lit and "textPrimary" or "textDim")
         c:SetAlpha((chosen == nil or lit) and 1 or 0.4)
         if lit and c.key then label = c.label end
     end
@@ -352,9 +335,9 @@ function Summon.Footer(frame, actionText, onAction, onMore)
     local function Button(justify)
         local b = CreateFrame("Button", nil, frame)
         b:SetHeight(U(Summon.FOOTER_H - 4))
-        b.text = ns.Frames.Text(b, 10, "textDim", justify)
+        b.text = ns.Theme.Text(b, 10, "accent", justify)
         b.text:SetAllPoints()
-        ns.Frames.HoverEdge(b, 2)
+        ns.Theme.Hover(b, 2)
         return b
     end
     f.line = Hairline(frame, "trough")
@@ -366,12 +349,12 @@ function Summon.Footer(frame, actionText, onAction, onMore)
         for _, a in ipairs(actionText) do
             local b = Button("LEFT")
             b:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", U(x), U(6))
-            b:SetWidth(U(48))
+            b:SetWidth(U(58))
             b.text:SetText(a[1])
             local fn = a[2]
             b:SetScript("OnClick", function() fn() end)
             f.actions[#f.actions + 1] = b
-            x = x + 48 + Summon.GAP
+            x = x + 58 + Summon.GAP
         end
         f.action = f.actions[1]
     elseif onAction then
@@ -431,8 +414,8 @@ function Summon.PaintScroll(c)
     end
     if not line then
         line = { track = f:CreateTexture(nil, "ARTWORK"), thumb = f:CreateTexture(nil, "OVERLAY") }
-        line.track:SetColorTexture(Palette.Get("trough"))
-        line.thumb:SetColorTexture(Palette.Get("textPrimary"))
+        ns.Theme.Fill(line.track, "trough")
+        ns.Theme.Fill(line.thumb, "textPrimary")
         s.line = line
     end
     local top = Summon.Top(f.__chips ~= nil) + (c.above and c.above() or 0)
@@ -927,10 +910,10 @@ local function BuildBar(c)
     Summon.Depth(bar)
     bar:SetSize(U(Summon.WIDTH), U(Summon.HEADER_H))
     Summon.Surface(bar)
-    bar.title = ns.Frames.Text(bar, 10, "textDim", "LEFT")
+    bar.title = ns.Theme.Text(bar, ns.Theme.TITLE, "textPrimary", "LEFT")
     bar.title:SetPoint("LEFT", bar, "LEFT", U(Summon.PAD), 0)
     bar.title:SetWordWrap(false)
-    bar.says = ns.Frames.Text(bar, 10, "textPrimary", "RIGHT")
+    bar.says = ns.Theme.Text(bar, 10, "textDim", "RIGHT")
     bar.says:SetPoint("RIGHT", bar, "RIGHT", -U(Summon.PAD), 0)
     bar.says:SetWordWrap(false)
     bar.mark = Summon.Dot(bar)
@@ -958,7 +941,7 @@ local function BuildBar(c)
     bar:SetScript("OnHide", function() bar.Buttons(false); Summon.HideCard(c) end)
     bar.close:HookScript("OnLeave", Leave)
     bar.pin:HookScript("OnLeave", Leave)
-    ns.Frames.HoverEdge(bar, 0)
+    ns.Theme.Hover(bar, 0, ns.Theme.RADIUS)
     bar:SetScript("OnClick", function() c:Unfold() end)
     bar.pin:SetScript("OnClick", function() c:SetPinned(not c:IsPinned()) end)
     bar.close:SetScript("OnClick", function()
@@ -994,9 +977,9 @@ function Summon.ShowCard(c)
             r:SetPoint("TOPRIGHT", card, "TOPRIGHT", -U(Summon.PAD), y)
             r.dot = Summon.Dot(r)
             r.dot:SetPoint("LEFT")
-            r.note = ns.Frames.Text(r, 10, "textDim", "RIGHT")
+            r.note = ns.Theme.Text(r, 10, "textDim", "RIGHT")
             r.note:SetPoint("RIGHT")
-            r.text = ns.Frames.Text(r, 11, "textPrimary", "LEFT")
+            r.text = ns.Theme.Text(r, 11, "textPrimary", "LEFT")
             r.text:SetPoint("LEFT", r.dot, "RIGHT", U(Summon.GAP), 0)
             r.text:SetPoint("RIGHT", r.note, "LEFT", -U(Summon.GAP), 0)
             r.text:SetWordWrap(false)
@@ -1011,7 +994,7 @@ function Summon.ShowCard(c)
         if e then
             r.dot:SetHue(e.mark or "textDim")
             r.text:SetText(e.text or "")
-            ns.Toast.Tint(r.text, e.quality)
+            ns.Theme.Tint(r.text, e.quality)
             r.note:SetText(e.note or "")
             r:Show()
         else
@@ -1051,7 +1034,7 @@ function Summon.PaintBar(c)
     if mark then bar.mark:SetHue(mark) end
     if Summon.card and Summon.card.of == c then Summon.ShowCard(c) end
     bar.says:SetText(says or "")
-    ns.Toast.Tint(bar.says, quality, hue)
+    ns.Theme.Tint(bar.says, quality, hue)
     local room = U(Summon.WIDTH - 2 * Summon.PAD - 2 * Summon.GAP) - Fit(bar.title, U(Summon.BAR_TITLE))
     Fit(bar.says, room - (mark and U(Summon.DOT + Summon.GAP) or 0))
     bar.Buttons(bar:IsMouseOver())
@@ -1237,7 +1220,7 @@ function Summon.Attach(spec)
         local on = self:IsPinned()
         for _, p in ipairs({ pin, self.bar and self.bar.pin }) do
             p.text:SetText(on and "Pinned" or "Pin")
-            p.text:SetTextColor(Palette.Get(on and "notifAmber" or "textDim"))
+            ns.Theme.Ink(p.text, on and "accent" or "textDim")
         end
         if self.bar then self.bar.Buttons(self.bar:IsMouseOver()) end
     end

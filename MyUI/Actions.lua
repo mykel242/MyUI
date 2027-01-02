@@ -539,7 +539,7 @@ end
 
 local function MakeLabel(header, text)
     local label = header:CreateFontString(nil, "OVERLAY")
-    label:SetFont(ns.Frames.FONT, U(10), "")
+    ns.Theme.SetFont(label, U(10))
     label:SetTextColor(ns.Palette.Get("notifAmber"))
     label:SetJustifyH("RIGHT")
     label:SetText(text)

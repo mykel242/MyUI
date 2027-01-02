@@ -15,6 +15,7 @@ Log.lua
 Stow.lua
 Scale.lua
 Palette.lua
+Theme.lua
 Layout.lua
 Switches.lua
 Places.lua

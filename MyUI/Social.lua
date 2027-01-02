@@ -14,7 +14,7 @@
 
 local ADDON, ns = ...
 
-local Scale, Palette = ns.Scale, ns.Palette
+local Scale = ns.Scale
 local U = function(v) return Scale.U(v) end
 
 local Social = {}
@@ -157,16 +157,16 @@ local function Row(i)
     r:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -U(pad), -top)
     r.dot = ns.Summon.Dot(r)
     r.dot:SetPoint("LEFT")
-    r.zone = ns.Frames.Text(r, 10, "textDim", "RIGHT")
+    r.zone = ns.Theme.Text(r, 10, "textDim", "RIGHT")
     r.zone:SetPoint("RIGHT")
     r.zone:SetWidth(U(130))
     r.zone:SetWordWrap(false)
-    r.name = ns.Frames.Text(r, 11, "textPrimary", "LEFT")
+    r.name = ns.Theme.Text(r, 11, "textPrimary", "LEFT")
     r.name:SetPoint("LEFT", r.dot, "RIGHT", U(ns.Summon.GAP), 0)
     r.name:SetPoint("RIGHT", r.zone, "LEFT", -U(8), 0)
     r.name:SetWordWrap(false)
     r:SetScript("OnClick", function(self) if self.who then Social.Whisper(self.who) end end)
-    ns.Frames.HoverEdge(r, 2)
+    ns.Theme.Hover(r, 2)
     r:EnableMouse(false)
     r:Hide()
     return r
@@ -293,7 +293,7 @@ function Social.Refresh()
         local l = lines[i + off]
         if l and i <= shown then
             ns.Guard.Send(r.name, "SetText", l.name)
-            r.name:SetTextColor(Palette.Get("textPrimary"))
+            ns.Theme.Ink(r.name, "textPrimary")
             ns.Guard.Send(r.zone, "SetText", l.zone or "")
             r.dot:SetHue(Social.HUE[l.group])
             r.dot:Show()
@@ -306,7 +306,7 @@ function Social.Refresh()
     end
     if #lines == 0 then
         rows[1].name:SetText(n == 0 and "Nobody online" or "Nobody here")
-        rows[1].name:SetTextColor(Palette.Get("textDim"))
+        ns.Theme.Ink(rows[1].name, "textDim")
         rows[1].zone:SetText("")
         rows[1].dot:Hide()
         rows[1]:Show()

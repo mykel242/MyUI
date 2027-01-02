@@ -7,7 +7,7 @@
 
 local ADDON, ns = ...
 
-local Scale, Palette = ns.Scale, ns.Palette
+local Scale = ns.Scale
 local U = function(v) return Scale.U(v) end
 
 local Panel = {}
@@ -18,8 +18,6 @@ Panel.WIDTH  = 240
 Panel.PAD    = 10
 Panel.BOX    = 12
 Panel.RADIUS = 80      -- how far off the minimap's centre the button sits
-
-local SURFACE = ns.Center and ns.Center.SURFACE or { 10 / 255, 10 / 255, 12 / 255, 0.86 }
 
 -- Each row reads live state rather than a remembered flag, so the panel can
 -- never disagree with the game: flip something with a slash command and the
@@ -68,7 +66,7 @@ local function Border(frame, colorName)
     local edges = {}
     for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
         local edge = frame:CreateTexture(nil, "OVERLAY")
-        edge:SetColorTexture(Palette.Get(colorName))
+        ns.Theme.Fill(edge, colorName)
         if side == "TOP" or side == "BOTTOM" then
             edge:SetHeight(t)
             edge:SetPoint(side .. "LEFT", frame, side .. "LEFT", 0, 0)
@@ -103,9 +101,9 @@ local function BuildRow(parent, index, spec)
     row.tick = row.box:CreateTexture(nil, "ARTWORK")
     row.tick:SetPoint("TOPLEFT", row.box, "TOPLEFT", U(3), -U(3))
     row.tick:SetPoint("BOTTOMRIGHT", row.box, "BOTTOMRIGHT", -U(3), U(3))
-    row.tick:SetColorTexture(Palette.Get("fill"))
+    ns.Theme.Fill(row.tick, "fill")
 
-    row.label = ns.Frames.Text(row, 11, "textPrimary", "LEFT")
+    row.label = ns.Theme.Text(row, 11, "textPrimary", "LEFT")
     row.label:SetPoint("LEFT", row.box, "RIGHT", U(9), 0)
     row.label:SetText(spec.label)
 
@@ -130,10 +128,7 @@ function Panel.Build()
     panel:SetSize(U(Panel.WIDTH), U(height))
     panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 
-    local bg = panel:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(SURFACE[1], SURFACE[2], SURFACE[3], SURFACE[4])
-    Border(panel, "fillDim")
+    ns.Theme.Round(panel, "surface")
 
     panel.rows = {}
     for i, spec in ipairs(Panel.TOGGLES) do
@@ -210,17 +205,14 @@ function Panel.BuildButton()
     btn:SetSize(U(20), U(20))
     btn:SetFrameStrata("MEDIUM")
 
-    local bg = btn:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(SURFACE[1], SURFACE[2], SURFACE[3], SURFACE[4])
-    Border(btn, "fillDim")
+    ns.Theme.Round(btn, "surface")
 
     -- No icon file. The design owns one texture and this is not it, so the
     -- button is the rail's own vocabulary: a dot.
     btn.dot = btn:CreateTexture(nil, "ARTWORK")
     btn.dot:SetSize(U(8), U(8))
     btn.dot:SetPoint("CENTER")
-    btn.dot:SetColorTexture(Palette.Get("notifBlue"))
+    ns.Theme.Fill(btn.dot, "notifBlue")
 
     btn:RegisterForDrag("LeftButton")
     btn:SetScript("OnClick", function() Panel.Toggle() end)

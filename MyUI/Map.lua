@@ -17,7 +17,7 @@
 
 local ADDON, ns = ...
 
-local Scale, Palette = ns.Scale, ns.Palette
+local Scale = ns.Scale
 local U = function(v) return Scale.U(v) end
 
 local Map = {}
@@ -119,7 +119,7 @@ function Map.Proxy(name, original)
         p:RegisterForClicks("AnyUp")
         p.icon = p:CreateTexture(nil, "ARTWORK")
         p.icon:SetAllPoints()
-        ns.Frames.HoverEdge(p, 2)
+        ns.Theme.Hover(p, 2)
         p:SetScript("OnClick", function(self, button)
             local d = self.dataObject
             if d and type(d.OnClick) == "function" then pcall(d.OnClick, self, button) end
@@ -259,7 +259,7 @@ function Map.Build()
     local d = S.DOCK.right
     panel:SetPoint(d.point, UIParent, d.point, U(d.x), U(d.y))
     local header = S.Chrome(panel, "Map")
-    panel.where = ns.Frames.Text(panel, 10, "textDim", "RIGHT")
+    panel.where = ns.Theme.Text(panel, 10, "textDim", "RIGHT")
     panel.where:SetPoint("RIGHT", header.size, "LEFT", -U(6), 0)
     panel.area = CreateFrame("Frame", nil, panel)
     panel.area:SetSize(Size(), Size())
