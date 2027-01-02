@@ -586,7 +586,27 @@ local function Empty(name)
     return not (_G.IsInGroup and _G.IsInGroup()) or (_G.IsInRaid and _G.IsInRaid()) or false
 end
 
---- The Blizzard frames a switch has given back, shown now.
+-- These come and go in a fight: a column does not jump for them.
+Summon.PASSING = { CastBar = true, WingCooldowns = true, WingUtility = true, WingBuffs = true }
+
+--- Is there anything of this frame to see? "Shown" does not say so: a clear
+-- one is shown, and so is a damage meter with no window in it. The left column
+-- made room for those (Mykel, 2027-01-02: "calculated based on stuff not on
+-- screen").
+local function Seen(f)
+    if f.IsVisible and not f:IsVisible() then return false end
+    local a = f.GetEffectiveAlpha and f:GetEffectiveAlpha()
+    return type(a) ~= "number" or ns.Compat.IsSecret(a) or a > 0.1
+end
+local function Drawn(f)
+    if not Seen(f) then return false end
+    local kids = f.GetChildren and { f:GetChildren() } or {}
+    if #kids == 0 or (f.GetNumRegions and f:GetNumRegions() > 0) then return true end
+    for _, kid in ipairs(kids) do if Seen(kid) then return true end end
+    return false
+end
+
+--- The Blizzard frames a switch has given back, on the screen now.
 function Summon.GivenBack()
     local out = {}
     local S, C = ns.Switches, ns.Clear
@@ -597,13 +617,13 @@ function Summon.GivenBack()
         if not S.On(s.key) then
             for _, name in ipairs(s.frames or {}) do
                 local f = global[name] and _G[global[name]]
-                if f and f.IsShown and f:IsShown() and f.GetRect then out[#out + 1] = f end
+                if f and not Summon.PASSING[name] and f.GetRect and Drawn(f) then out[#out + 1] = f end
             end
             -- Blizzard's unit and party frames, back (Charon: "some blizz UI
             -- is occluded (party frames)").
             for _, g in ipairs(s.units or {}) do
                 local f = _G[g]
-                if f and not Empty(g) and f.IsShown and f:IsShown() and f.GetRect then out[#out + 1] = f end
+                if f and not Empty(g) and f.GetRect and Drawn(f) then out[#out + 1] = f end
             end
         end
     end
@@ -623,6 +643,8 @@ Summon.SETTLE = { 2, 6 }
 
 -- The least of the screen a column keeps under its ceiling.
 Summon.MIN_SPAN = 0.35
+-- Kept to, with nowhere to step aside to; below this it covers what is there.
+Summon.LEAST_SPAN = 0.25
 
 local function EdgeRight(f)
     local right
@@ -677,7 +699,8 @@ Summon.moved = {}
 -- Blizzard has there. One frame at a time used to be dodged, each by itself:
 -- Blizzard's friends button, half way up, put the whole left column under it,
 -- and its chat put the column mid-screen (Mykel, 2027-01-02). Only when no
--- stretch is MIN_SPAN of the screen does the column step aside. (Charon: a
+-- stretch is MIN_SPAN of the screen does the column step aside, and never out
+-- of its own third of it: the middle is the game's. (Charon: a
 -- party frame's first rect at login left it under the screen's bottom.)
 function Summon.Origin(side)
     local d = Summon.DOCK[side]
@@ -705,18 +728,21 @@ function Summon.Origin(side)
         end
     end
     local home, from, to, tallest, hit = x, nil, nil, nil, nil
+    local first, last           -- the best there is at the edge itself
     for _ = 1, #list + 1 do
         local cl, cr
         if side == "left" then cl, cr = x, x + colW else cr = W + x; cl = cr - colW end
-        if cl < 0 or cr > W then break end
+        if first and (side == "left" and cr > W / 3 or side == "right" and cl < W * 2 / 3) then break end
         from, to, tallest, hit = Clear(list, cl, cr, -y, H - reserve, gap)
         for _, e in ipairs(hit) do
             moved[#moved + 1] = ("%s (%.0f to %.0f across, %.0f to %.0f down)"):format(e.name, e.l, e.r, e.from, e.to)
         end
         if not tallest or to - from >= H * Summon.MIN_SPAN then return d.point, x, -from, H - to end
+        if not first then first, last = from, to end
         if side == "right" then x = tallest.l - W - gap else x = tallest.r + gap end
     end
-    -- No room anywhere: the edge, over whatever is there.
+    -- No room anywhere: at the edge, in what there is; or over what is there.
+    if first and last - first >= H * Summon.LEAST_SPAN then return d.point, home, -first, H - last end
     return d.point, home, y, reserve
 end
 

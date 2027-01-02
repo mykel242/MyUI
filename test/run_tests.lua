@@ -6541,6 +6541,26 @@ do
               near(ax, Scale.U(16)) and near(ay, Scale.U(-16)) and ns.Summon.Floor("left") > 610, ax .. "," .. ay)
         S.Set("group", true)
         _G.CompactPartyFrame = wasP
+        do      -- only what there is to see is made room for
+            local Sm = ns.Summon
+            local was = { _G.PlayerCastingBarFrame, _G.DamageMeter }
+            S.Set("meter", false) S.Set("castbar", false)
+            local meter = mock.frame({ name = "DamageMeter", shown = true })
+            local window = mock.frame({ name = "DamageMeterWindow", shown = true })
+            meter.GetChildren = function() return window end
+            meter.GetNumRegions = function() return 0 end
+            _G.DamageMeter, _G.PlayerCastingBarFrame = meter, mock.frame({ name = "PlayerCastingBarFrame", shown = true })
+            local function Has(f) for _, g in ipairs(Sm.GivenBack()) do if g == f then return true end end return false end
+            local full = Has(meter)
+            window:Hide()
+            local empty = Has(meter)
+            window:Show() meter:SetAlpha(0)
+            local clear = Has(meter)
+            check("a column makes room for what is on the screen: not an empty frame, a clear one, or a cast bar",
+                  full and not empty and not clear and not Has(_G.PlayerCastingBarFrame))
+            _G.PlayerCastingBarFrame, _G.DamageMeter = was[1], was[2]
+            S.Set("meter", true) S.Set("castbar", true)
+        end
         do      -- as it stood on Mykel's screen, 2576 by 1449: chat, its tabs, the friends button
             local Sm = ns.Summon
             local real = Sm.GivenBack
@@ -6558,6 +6578,11 @@ do
             check("  Blizzard's chat and friends button: the column stays in the corner, over them",
                   near(x, Scale.U(16)) and near(y, Scale.U(-16)) and floor > 1449 - 625, ("%.0f %.0f %.0f"):format(x, y, floor))
             check("    and says what it made room for", #Sm.moved.left == 3 and Sm.moved.left[1]:find("QuickJoin", 1, true) ~= nil)
+            frames[#frames + 1] = At("Meter", 32, 32, 474, 508)
+            check("    no stretch is enough, and the middle of the screen is not for it: the corner", (function()
+                local _, sx, sy = Sm.Origin("left")
+                return near(sx, Scale.U(16)) and near(sy, Scale.U(-16))
+            end)())
             frames = { At("Short", 0, 0, 200, 200) }
             check("    a short one at the top is gone under", near(select(3, Sm.Origin("left")), -200 - Scale.U(Sm.DOCK_GAP)))
             Sm.GivenBack = real
