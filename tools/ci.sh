@@ -5,9 +5,9 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 step() { echo; echo "--- $1"; shift; "$@"; }
-step "compliance lint"  python3 rules_lint.py MyUI MyUI_Test
+step "compliance lint"  python3 rules_lint.py MyUI
 step "lint self-test"   bash -c "python3 test/test_lint.py > /dev/null"
 step "toc files"        python3 tools/check_toc.py
 step "dependencies"     python3 tools/check_deps.py
-step "both zips (dry run)" tools/release.sh --dry-run
+step "the zip (dry run)" tools/release.sh --dry-run
 echo; echo "ci: all clean"

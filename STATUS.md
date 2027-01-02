@@ -23,10 +23,11 @@ Target: WoW Midnight 12.1.7, TOC `120107`. Reference source read at build **12.1
 - Forgejo push-mirrors to the public GitHub repo. GitHub refuses a commit whose author email
   is private (GH007); every author on `main` must be the noreply address. A merge commit with
   the wrong one was replaced on 2026-11-28 by forcing `main` back to the PR's commit.
-- Zips: `MyUI-<version>.zip` everywhere; `MyUI_Test-<version>.zip` on Forgejo only (test
-  kits). InterWoven installs from these; `/reload` picks up a changed file, a new file in the
-  .toc and a new addon folder (probe PR #11, 2026-11-28), no restart. InterWoven now changes
-  the active kit's addons while the game runs and tells the player to /reload.
+- Zips: `MyUI-<version>.zip` everywhere. `MyUI_Test` and its screenshot tools were archived
+  on 2027-01-02 (`archive/README.md`); older notes below still name them. InterWoven
+  installs from these; `/reload` picks up a changed file, a new file in the .toc and a new
+  addon folder (probe PR #11, 2026-11-28), no restart. InterWoven now changes the active
+  kit's addons while the game runs and tells the player to /reload.
 - Forgejo quirks met and handled in `release.sh`: a release made before its tag lands reads
   1970 until the tag syncs (tag first, wait for the tag and the date); `POST /tags` left an
   orphan row for `v0.6.0-3-gd18d4e2` (tags now pushed with git).
@@ -121,7 +122,7 @@ what was built; this is where it stands.
 5. Older open items: M3 hover cards and shift-click pinning, alt-click casting (P3), dispel
    dots; quest progress could roll up in the history the way currency does.
 
-**Working notes:** deploy = `rsync -a --delete MyUI/ MyUI_Test/` into
+**Working notes:** deploy = `rsync -a --delete MyUI` into
 `/Applications/World of Warcraft/_retail_/Interface/AddOns/`; `./smoke.sh` (check its exit,
 not `| tail`); before every push scan `git diff origin/mvp/m2-swap-bars..HEAD` for character /
 guild / friend names, paths, WTF — test fixtures use made-up names. Taint log: `/console

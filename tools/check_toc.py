@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""check_toc.py -- the shipped addons' .toc files load what is there.
+"""check_toc.py -- the shipped addon's .toc file loads what is there.
 
-For MyUI and MyUI_Test (the folders tools/release.sh zips):
+For MyUI (the folder tools/release.sh zips):
 
 - the .toc is named after its folder and has ## Interface, ## Title and
   ## Version lines;
@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-ADDONS = ("MyUI", "MyUI_Test")
+ADDONS = ("MyUI",)
 REQUIRED = ("Interface", "Title", "Version")
 
 

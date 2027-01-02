@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # MyUI :: tools/release.sh
-# Builds MyUI and MyUI_Test as zips and publishes them as a Forgejo release,
+# Builds MyUI as a zip and publishes it as a Forgejo release,
 # for InterWoven to install (interwoven docs/handoff-addon-releases.md).
 #
 #   tools/release.sh                build, then create the release and upload
@@ -30,7 +30,7 @@ set -euo pipefail
 
 HOST="https://git.jurassicfrog.com"
 REPO="mykel/MyUI"
-ADDONS=(MyUI MyUI_Test)
+ADDONS=(MyUI)
 PRERELEASES_KEPT=10
 
 DRY=0 PR="" CLOSE=""
