@@ -904,19 +904,24 @@ local function BuildBar(c)
     bar.title:SetPoint("LEFT", bar, "LEFT", U(Summon.PAD), 0)
     bar.title:SetWordWrap(false)
     bar.says = ns.Theme.Text(bar, 10, "textDim", "RIGHT")
-    bar.says:SetPoint("RIGHT", bar, "RIGHT", -U(Summon.PAD), 0)
     bar.says:SetWordWrap(false)
+    bar.says:Show()
     bar.mark = Summon.Dot(bar)
-    bar.mark:SetPoint("RIGHT", bar.says, "LEFT", -U(Summon.GAP), 0)
+    bar.mark:SetPoint("RIGHT", bar.says, "LEFT", -U(Summon.GAP), 0)     -- bar.Buttons places what it says
     bar.mark:Hide()
     bar.close = CloseButton(bar)
     bar.close:SetPoint("RIGHT", bar, "RIGHT", -U(Summon.PAD - 2), 0)
     -- Home has no close: what it says stays.
+    -- What it says makes room for the close, and stays (Mykel, 2027-01-02:
+    -- "some indicator on the bar even when i am hovering").
     function bar.Buttons(over)
         over = over and not c.home
         if over then bar.close:Show() else bar.close:Hide() end
-        if over then bar.says:Hide() else bar.says:Show() end
-        if bar.kind and not over then bar.mark:Show() else bar.mark:Hide() end
+        bar.says:ClearAllPoints()
+        if over then bar.says:SetPoint("RIGHT", bar.close, "LEFT", -U(Summon.GAP), 0)
+        else bar.says:SetPoint("RIGHT", bar, "RIGHT", -U(Summon.PAD), 0) end
+        if bar.room then Fit(bar.says, bar.room - (over and U(12 + Summon.GAP) or 0)) end
+        if bar.kind then bar.mark:Show() else bar.mark:Hide() end
     end
     local function Enter() bar.Buttons(true); Summon.ShowCard(c) end
     -- Onto one of its own buttons is not off the bar.
@@ -1020,7 +1025,7 @@ function Summon.PaintBar(c)
     bar.says:SetText(says or "")
     ns.Theme.Tint(bar.says, quality, hue)
     local room = U(Summon.WIDTH - 2 * Summon.PAD - 2 * Summon.GAP) - Fit(bar.title, U(Summon.BAR_TITLE))
-    Fit(bar.says, room - (mark and U(Summon.DOT + Summon.GAP) or 0))
+    bar.room = room - (mark and U(Summon.DOT + Summon.GAP) or 0)
     bar.Buttons(bar:IsMouseOver())
     return true
 end

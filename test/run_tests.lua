@@ -4659,18 +4659,21 @@ do
             return table.concat(t, "; ")
         end
         check("in a delve the quest list starts with it: name, tier, each goal with its count",
-              Shown() == "Testdelve=Tier 3; Forces defeated=46%; Hex stick used=12/20; Shrine activated (Optional)=", Shown())
+              Shown() == "Testdelve=Tier 3 \194\183 0/3; Forces defeated=46%; Hex stick used=12/20; Shrine activated (Optional)=0/1", Shown())
         local _, forces, _, shrine = Q.ScenarioRows()
         check("  a bar for what counts, none for a single thing", forces.fill:IsShown() and not shrine.fill:IsShown()
               and near(forces.fill:GetWidth() / (Scale.U(ns.Summon.WIDTH - 2 * ns.Summon.PAD - Q.DOT - ns.Summon.GAP)), 0.46))
-        check("  the quests come under it", -select(5, Q.rows[1]:GetPoint(1)) >= ns.Summon.Top(true) + 4 * Scale.U(Q.ROW))
+        check("  the quests come under it", -select(5, Q.rows[1]:GetPoint(1)) >= ns.Summon.Top(true) + 2 * Scale.U(Q.ROW) + 2 * Scale.U(Q.SHORT))
+        check("  it counts as an event, and among them all", Q.counts.event == 1 and Q.counts.all == 2)
         Q.ShowCard((Q.ScenarioRows()))
         check("  pointed at, its lives and what is active there", Q.card.lines[2]:GetText() == "Lives 4"
               and Q.card.lines[3]:GetText() == "Testaffix")
         Q.HideCard()
         local says = Q.Summary()
         check("  folded, its bar names the goal at hand", says == "46% Forces defeated", says)
-        check("  and a card lists them all", Q.Peek(8)[3].text == "Shrine activated (Optional)")
+        local peek = Q.Peek(8)
+        check("  and a card names it and lists them all", peek[1].text == "Testdelve" and peek[1].note == "Tier 3 \194\183 0/3"
+              and peek[4].text == "Shrine activated (Optional)" and peek[4].note == "0/1" and peek[4].mark == "textDim")
         -- Goals met are said once; the count itself is on the list.
         ns.Scenario.Met(ns.Scenario.Read())
         crits[2].quantity = 19
@@ -4702,7 +4705,16 @@ do
         _G.GetWorldElapsedTime = function() return 1, gone, 1 end
         Q.Refresh()
         check("a keystone run: its level, the time left, deaths, goals",
-              Shown() == "Testdungeon=+10; Time Left=20:00; Deaths=2; Boss defeated=", Shown())
+              Shown() == "Testdungeon=+10; Time Left=20:00; Deaths=2; Boss defeated=0/1", Shown())
+        do      -- a plain dungeon: several bosses, no counts of their own
+            local wasC, wasN = crits, step.numCriteria
+            crits = { Crit(4, "One defeated", 1, 1, { completed = true }), Crit(5, "Two defeated", 0, 1) }
+            step.numCriteria = 2
+            local s = ns.Scenario.Read()
+            check("bosses: how many are down, in the list and on the bar", ns.Scenario.Note(s):find("1/2", 1, true) ~= nil
+                  and Q.Peek(8)[1].note:find("1/2", 1, true) ~= nil)
+            crits, step.numCriteria = wasC, wasN
+        end
         gone = 630
         mock.advance(ns, 1.5, 6)
         check("  the time counts down by itself", Shown():find("Time Left=19:30", 1, true) ~= nil, Shown())
@@ -5120,6 +5132,36 @@ do
     mock.advance(ns, So.GATHER + 0.1, 2)
     check("  \"Online: Aria, Bren +1\"", Feed.items[1] and Feed.items[1].name == "Online: Aria, Bren +1",
           Feed.items[1] and Feed.items[1].name)
+    do      -- whose picture a login's card has
+        local was, wasG, wasP = mock.friends[2], _G.IsInGuild, _G.GetPlayerInfoByGUID
+        _G.IsInGuild = function() return true end
+        _G.GetPlayerInfoByGUID = function() return "Mage", "MAGE", "Gnome" end
+        mock.friends[2] = { name = "Dara", connected = true, area = "Dornogal", guid = "Player-1" }
+        check("a friend's card has their class on it", So.Look({ "Nobody", "Dara" }).icon == "Interface\\Icons\\ClassIcon_MAGE"
+              and not So.Look({ "Dara" }).guild)
+        check("  a guild mate's, the guild's emblem", So.Look({ "Nobody" }).guild == true)
+        check("  a friend nothing is known of, Battle.net's mark", So.Look({ "Nobody" }, true).icon == So.ICON_FRIEND)
+        local real = So.Friends
+        So.Friends = function() return { { name = "Eli", client = "Pro" } } end
+        local look, client = So.Look({ "Eli" })
+        So.Friends = real
+        check("  one in another game, that game's", client == "Pro" and look.icon == So.ICON_FRIEND)
+        local wasI, wasD = _G.C_GuildInfo, _G.SetLargeGuildTabardTextures
+        _G.C_GuildInfo = { GetGuildTabardInfo = function() return { backgroundColor = { r = 0.1, g = 0.2, b = 0.3 } } end }
+        local drawn
+        _G.SetLargeGuildTabardTextures = function(_, emblem) drawn = emblem end
+        ns.Toast.Clear()
+        local item = ns.Toast.Add("violet", "Online: Nobody", 1, nil, So.Look({ "Nobody" }))
+        local card = ns.Toast.FrameFor(item)
+        check("  drawn on the tabard's colour, in the picture's place", drawn == card.emblem and card.emblem:IsShown()
+              and card.cloth:IsShown() and not card.icon:IsShown())
+        _G.C_GuildInfo = { GetGuildTabardInfo = function() return nil end }
+        ns.Toast.Repaint()
+        check("  no tabard: a plain picture, never an empty one", card.icon:IsShown() and not card.emblem:IsShown())
+        ns.Toast.Clear()
+        _G.C_GuildInfo, _G.SetLargeGuildTabardTextures = wasI, wasD
+        mock.friends[2], _G.IsInGuild, _G.GetPlayerInfoByGUID = was, wasG, wasP
+    end
     check("a name in the list whispers them", (function()
         local got
         ns.Chat.Open = function(p) got = p end
@@ -5391,10 +5433,11 @@ do
             return there and not c.bar.close:IsShown()
         end)())
         c:SetShow("always")
-        check("  one that always shows is no exception, and what it says steps aside for it", c.bar.says:IsShown()
+        check("  one that always shows is no exception, and what it says stays, clear of it", c.bar.says:IsShown()
               and (function()
                   c.bar.Buttons(true)
-                  local aside = not c.bar.says:IsShown() and not c.bar.mark:IsShown()
+                  local _, by = c.bar.says:GetPoint(1)
+                  local aside = by == c.bar.close and c.bar.says:IsShown() and c.bar.mark:IsShown()
                   c.bar.Buttons(false)
                   return aside and c.bar.mark:IsShown()
               end)())

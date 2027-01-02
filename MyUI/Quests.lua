@@ -322,6 +322,7 @@ end
 -- summoned panels match -- left-aligned rows, pin and close -- and the same
 -- going-away: by itself once you are done with it, unless pinned.
 Quests.ROW      = ns.Summon.ROW_H + 4   -- title, a gap, the bar, a gap
+Quests.SHORT  = 25      -- a run's row with no bar under it
 Quests.DETAIL   = 18     -- one objective line
 Quests.STATUS_W = 72
 Quests.BAR_H    = 2
@@ -496,7 +497,9 @@ end
 function Quests.Lines()
     local tracked = API("C_SuperTrack.GetSuperTrackedQuestID")
     local first, ready, rest = {}, {}, {}
-    Quests.counts = { all = 0 }
+    -- The run you are in is one of the events.
+    local run = Quests.scenario and 1 or nil
+    Quests.counts = { all = run or 0, event = run }
     for _, item in ipairs(Quests.Items()) do
         Quests.counts[item.kind] = (Quests.counts[item.kind] or 0) + 1
         Quests.counts.all = Quests.counts.all + 1
@@ -591,7 +594,10 @@ end
 --- The scenario's room over the quests (0 outside one).
 function Quests.ScenarioHeight()
     local s = Quests.scenario
-    return s and (1 + #s.goals) * U(Quests.ROW) + U(6) or 0
+    if not s then return 0 end
+    local h = U(Quests.SHORT + 6)
+    for _, g in ipairs(s.goals) do h = h + U(g.frac and Quests.ROW or Quests.SHORT) end
+    return h
 end
 
 --- The instance you are in, over the quests: its name and tier, then each
@@ -600,13 +606,16 @@ function Quests.PaintScenario()
     local s = Quests.scenario
     local pad, indent = ns.Summon.PAD, Quests.DOT + ns.Summon.GAP
     local y = ns.Summon.Top(true)
-    local function Put(i, text, status, x)
+    local function Put(i, text, status, tall)
         local r = srows[i]
         if not r then
             r = Row()
-            r.status:SetWidth(U(92))
             srows[i] = r
         end
+        -- Room for a bar only where there is one.
+        local h = U(tall and Quests.ROW or Quests.SHORT)
+        r:SetHeight(h)
+        r.status:SetWidth(U(math.max(92, 8 * #status)))
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", frame, "TOPLEFT", U(pad), -y)
         r.text:ClearAllPoints()
@@ -620,18 +629,18 @@ function Quests.PaintScenario()
         r.trough:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", U(indent), U(4))
         r.trough:Hide(); r.fill:Hide(); r.dot:Hide()
         r:Show()
-        y = y + U(Quests.ROW)
+        y = y + h
         return r
     end
     if s then
-        local r = Put(1, s.name, s.note or "")
+        local r = Put(1, s.name, ns.Scenario.Note(s))
         r.dot:SetHue(Quests.HUE.event)
         r.dot:Show()
         ns.Theme.Ink(r.text, "textPrimary")
         ns.Theme.Ink(r.status, s.complete and "notifGreen" or "notifAmber")
         r.line = { q = { title = s.name, objectives = {}, notes = s.notes } }
         for i, g in ipairs(s.goals) do
-            r = Put(i + 1, g.text, g.status)
+            r = Put(i + 1, g.text, g.status, g.frac)
             local hue = g.done and "notifGreen" or g.failed and "danger" or "textPrimary"
             ns.Theme.Ink(r.text, g.done and "textDim" or hue)
             ns.Theme.Ink(r.status, hue)
@@ -646,7 +655,8 @@ function Quests.PaintScenario()
         frame.under:ClearAllPoints()
         frame.under:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y)
         frame.under:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -y)
-        frame.under:Show()
+        -- Between it and the quests, when there are any.
+        if (Quests.total or 0) > 0 then frame.under:Show() else frame.under:Hide() end
     elseif frame.under then
         frame.under:Hide()
     end
@@ -718,6 +728,7 @@ function Quests.Refresh()
     if not frame then return end
     Quests.scenario = ns.Scenario.Read()
     local lines, more, total = Quests.Lines()
+    Quests.total = total
     local pad = ns.Summon.PAD
     local chosen = Quests.PaintChips()
     frame.__header.title:SetText(chosen and ("Quests \194\183 " .. chosen) or "Quests")
@@ -784,9 +795,11 @@ end
 --- The list's first few, for the card beside its bar.
 function Quests.Peek(limit)
     local out = {}
-    for _, g in ipairs(Quests.scenario and Quests.scenario.goals or {}) do
+    local s = ns.Scenario.Read()
+    if s then out[1] = { mark = Quests.HUE.event, text = s.name, note = ns.Scenario.Note(s) } end
+    for _, g in ipairs(s and s.goals or {}) do
         if #out < limit then
-            out[#out + 1] = { mark = Quests.HUE.event, text = g.text, note = g.status }
+            out[#out + 1] = { mark = g.done and "notifGreen" or "textDim", text = g.text, note = g.status }
         end
     end
     for _, l in ipairs((Quests.Lines())) do
@@ -803,7 +816,9 @@ function Quests.Summary()
     if s then
         local g = ns.Scenario.Next(s)
         if not g then return s.name .. (s.note and " \194\183 " .. s.note or ""), nil, Quests.HUE.event end
-        return (g.status ~= "" and (g.status .. " ") or "") .. g.text, nil, Quests.HUE.event
+        -- A count of its own, or else how far the run is.
+        local at = (g.frac or s.of < 2) and g.status or ("%d/%d"):format(s.met, s.of)
+        return (at ~= "" and (at .. " ") or "") .. g.text, nil, Quests.HUE.event
     end
     local n, ready, first, way, kind, wayKind = 0, 0, nil, nil, nil, nil
     local tracked = API("C_SuperTrack.GetSuperTrackedQuestID")

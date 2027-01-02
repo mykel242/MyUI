@@ -129,6 +129,15 @@ local function Build(index)
     -- Past the border every icon file carries.
     if f.icon.SetTexCoord then f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
 
+    -- Your guild's tabard in the icon's place, for a guild mate.
+    f.cloth = f:CreateTexture(nil, "ARTWORK", nil, 1)
+    f.cloth:SetAllPoints(f.icon)
+    f.cloth:Hide()
+    f.emblem = f:CreateTexture(nil, "ARTWORK", nil, 2)
+    f.emblem:SetPoint("CENTER", f.icon, "CENTER")
+    f.emblem:SetSize(U(Toast.ICON - 4), U(Toast.ICON - 4))
+    f.emblem:Hide()
+
     -- What kind of thing, small, with the hue's shape (Summon.SHAPE) as in
     -- every panel; under it the thing itself, large.
     f.dot = ns.Summon.Dot(f)
@@ -189,6 +198,8 @@ local function FrameFor(item)
     return nil
 end
 
+Toast.FrameFor = FrameFor
+
 local function FreeFrame()
     for _, f in ipairs(pool) do
         if not f.item then return f end
@@ -207,12 +218,30 @@ function Toast.QualityColor(quality)
     return c.r, c.g, c.b
 end
 
+-- The guild's emblem in its colours on the tabard's. Blizzard's own function
+-- draws it (GuildChallengeAlertFrame uses it so). False when it cannot be had.
+local function PaintGuild(f)
+    local info = ns.Sources.API("C_GuildInfo.GetGuildTabardInfo", "player")
+    local draw, cloth = _G.SetLargeGuildTabardTextures, type(info) == "table" and info.backgroundColor
+    if not (type(draw) == "function" and type(cloth) == "table" and type(cloth.r) == "number") then return false end
+    f.cloth:SetColorTexture(1, 1, 1, 1)
+    if not pcall(draw, "player", f.emblem, f.cloth) then return false end
+    f.cloth:SetVertexColor(cloth.r, cloth.g, cloth.b, 1)
+    return true
+end
+
 local function Paint(f)
     local item = f.item
     local hue = Toast.HUES[item.kind]
     f.dot:SetHue(hue)
     ns.Theme.Fill(f.edge, hue)
     f.icon:SetTexture(item.icon or Toast.ICONS[item.kind])
+    -- A game's icon has no border to cut off.
+    local cut = item.whole and 0 or 0.08
+    if f.icon.SetTexCoord then f.icon:SetTexCoord(cut, 1 - cut, cut, 1 - cut) end
+    local guild = item.guild and PaintGuild(f) or false
+    for _, t in ipairs({ f.cloth, f.emblem }) do if guild then t:Show() else t:Hide() end end
+    if guild then f.icon:Hide() else f.icon:Show() end
     f.label:SetText(item.label or Toast.LABELS[item.kind])
     f.name:SetText(Toast.Label(item))
     ns.Theme.Tint(f.name, item.quality)
@@ -268,6 +297,7 @@ function Toast.Add(kind, name, count, sub, look)
         kind = kind, name = name or kind, count = tonumber(count) or 1,
         sub = sub, at = ns.Reveal.Now(),
         icon = look and look.icon, label = look and look.label,
+        guild = look and look.guild,
         sound = look and look.sound, quality = look and look.quality,
     }
     -- The record first, unconditionally.

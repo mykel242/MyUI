@@ -55,6 +55,9 @@ function Scenario.Goal(c)
         g.frac = math.min(1, have / need)
         -- Some texts carry their own count.
         if not True(c.isFormatted) then g.status = ("%d/%d"):format(have, need) end
+    elseif need == 1 and not True(c.isFormatted) then
+        -- "Boss defeated" alone reads as if it were (Mykel, 2027-01-02).
+        g.status = "0/1"
     end
     return g
 end
@@ -144,8 +147,18 @@ function Scenario.Read()
             end
         end
     end
-    for _, g in ipairs(s.goals) do s.timed = s.timed or g.timed end
+    s.met, s.of = 0, 0
+    for _, g in ipairs(s.goals) do
+        s.timed = s.timed or g.timed
+        if g.id then s.of = s.of + 1; if g.done then s.met = s.met + 1 end end
+    end
     return s
+end
+
+--- Its tier or stage, and how many of its goals are met: "Tier 8 \194\183 1/3".
+function Scenario.Note(s)
+    local count = s.of > 1 and ("%d/%d"):format(s.met, s.of) or nil
+    return s.note and count and s.note .. " \194\183 " .. count or s.note or count or ""
 end
 
 --- The goal to name when there is room for one: the first not done.

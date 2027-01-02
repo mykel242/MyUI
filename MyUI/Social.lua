@@ -73,7 +73,8 @@ function Social.Friends()
     for i = 1, API("C_FriendList.GetNumFriends") or 0 do
         local f = API("C_FriendList.GetFriendInfoByIndex", i)
         if type(f) == "table" and f.connected and f.name then
-            out[#out + 1] = { name = Short(f.name), full = f.name, zone = f.area, level = f.level }
+            out[#out + 1] = { name = Short(f.name), full = f.name, zone = f.area, level = f.level,
+                              class = f.guid and select(2, API("GetPlayerInfoByGUID", f.guid)) or nil }
         end
     end
     for i = 1, API("BNGetNumFriends") or 0 do
@@ -82,6 +83,7 @@ function Social.Friends()
         if type(g) == "table" and g.isOnline then
             out[#out + 1] = { name = a.accountName, bnet = a.accountName,
                               character = g.clientProgram == "WoW" and g.characterName or nil, realm = g.realmName,
+                              class = g.clientProgram == "WoW" and g.classFilename or nil, client = g.clientProgram,
                               zone = g.clientProgram == "WoW" and g.areaName or g.richPresence }
         end
     end
@@ -94,8 +96,45 @@ end
 
 Social.pending = {}
 
+-- The picture on the card (Mykel, 2027-01-02: "better than a mail icon"; a
+-- friend's own, "the guild emblem" for a guild mate who is not one). A friend
+-- in WoW: their class. In another game or the app: its icon. Not known:
+Social.ICON        = "Interface\\Icons\\INV_Misc_GroupLooking"
+Social.ICON_FRIEND = "Interface\\FriendsFrame\\Battlenet-Portrait"
+
+local function Same(a, b)
+    return type(a) == "string" and not ns.Compat.IsSecret(a) and Short(a) == b
+end
+
+--- The friend of this name, character or account; nil for none online.
+function Social.Friend(name)
+    for _, f in ipairs(Social.Friends()) do
+        if Same(f.name, name) or Same(f.character, name) then return f end
+    end
+end
+
+--- How a card for these names looks: the first friend's, or the guild's.
+-- friend: some of them came by the friends list. Returns the look, and the
+-- game whose icon is to be asked for.
+function Social.Look(names, friend)
+    for _, name in ipairs(names) do
+        local f = Social.Friend(name)
+        if f then
+            local class = f.class
+            if type(class) == "string" and not ns.Compat.IsSecret(class) then
+                return { icon = "Interface\\Icons\\ClassIcon_" .. class }
+            end
+            return { icon = Social.ICON_FRIEND }, f.client
+        end
+    end
+    if friend then return { icon = Social.ICON_FRIEND } end
+    return { icon = Social.ICON, guild = API("IsInGuild") == true or nil }
+end
+
 function Social.Flush()
     local names, sound = Social.pending, Social.sound
+    local look, client = Social.Look(names, sound ~= nil)
+    look.label, look.sound = "Online", sound
     Social.sound = nil
     Social.pending = {}
     Social.gathering = false
@@ -104,7 +143,17 @@ function Social.Flush()
     for i = 1, math.min(#names, Social.NAMES) do shown[i] = names[i] end
     local text = "Online: " .. table.concat(shown, ", ")
     if #names > Social.NAMES then text = text .. (" +%d"):format(#names - Social.NAMES) end
-    ns.Toast.Add("violet", text, 1, nil, { label = "Online", sound = sound })
+    local item = ns.Toast.Add("violet", text, 1, nil, look)
+    -- A game's icon comes when the client has it.
+    local sizes = _G.Enum and _G.Enum.TitleIconVersion
+    if item and sizes and type(client) == "string" and not ns.Compat.IsSecret(client) then
+        API("C_Texture.GetTitleIconTexture", client, sizes.Medium, function(ok, texture)
+            if ok and texture then
+                item.icon, item.whole = texture, true
+                ns.Toast.Repaint()
+            end
+        end)
+    end
     return text
 end
 
